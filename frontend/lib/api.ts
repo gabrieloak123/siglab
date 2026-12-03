@@ -55,20 +55,14 @@ export const socialApi = {
     return request<ConferenceSuggestion[]>(`/api/social/conferences/search?${query.toString()}`);
   },
   feed: (followedOnly = false) => request<Post[]>(`/api/social/feed?followedOnly=${followedOnly}`),
-  following: () => request<{ researchers: number[]; researcherFollows: ResearcherFollow[]; groups: string[] }>("/api/social/following"),
-  followResearcher: (id: number, interestAreas?: string[]) => request<void>(`/api/social/researchers/${id}/follow`, { method: "POST", ...jsonBody({ interestAreas: interestAreas ?? [] }) }),
+  following: () => request<{ researchers: number[]; groups: string[] }>("/api/social/following"),
+  followResearcher: (id: number) => request<void>(`/api/social/researchers/${id}/follow`, { method: "POST" }),
   unfollowResearcher: (id: number) => request<void>(`/api/social/researchers/${id}/follow`, { method: "DELETE" }),
   followGroup: (id: string) => request<void>(`/api/social/groups/${encodeURIComponent(id)}/follow`, { method: "POST" }),
   unfollowGroup: (id: string) => request<void>(`/api/social/groups/${encodeURIComponent(id)}/follow`, { method: "DELETE" }),
   postLike: (id: number) => request<{ liked: boolean; count: number }>(`/api/social/posts/${id}/like`),
   likePost: (id: number) => request<{ liked: boolean; count: number }>(`/api/social/posts/${id}/like`, { method: "POST" }),
   unlikePost: (id: number) => request<{ liked: boolean; count: number }>(`/api/social/posts/${id}/like`, { method: "DELETE" }),
-};
-export interface ResearcherFollow { researcherId: number; interestAreas: string[] }
-export interface DiscoveryPost { id: number; title: string; description: string | null; groupName: string; keywords: string[]; tags: string[]; indexed: boolean }
-export const discoveryApi = {
-  posts: (page: number) => request<{ posts: DiscoveryPost[]; hasMore: boolean }>(`/api/discovery/posts?page=${page}`),
-  save: (postIds: number[]) => request<void>("/api/discovery/selection", { method: "POST", ...jsonBody({ postIds }) }),
 };
 export type InviteTokenResponse = { inviteToken: string };
 const groupPath = (id: string) => `/api/research-groups/${encodeURIComponent(id)}`;

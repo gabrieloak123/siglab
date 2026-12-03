@@ -101,14 +101,22 @@ INSERT INTO posts (group_id, publisher_user_id, title, description, content, tag
 -- ---------------------------------------------------------------------
 -- 5. seguimentos
 -- ---------------------------------------------------------------------
-INSERT INTO researcher_follows(follower_id, followed_id) VALUES
-(1,2),(1,5),(5,6),(9,10),(13,14),(17,18),(2,3),(6,7),(10,11),(14,15);
-INSERT INTO group_follows(follower_id, group_id) VALUES
-(1,'lab-ia'),(1,'lab-saude'),(5,'lab-saude'),(9,'lab-ambiente'),
-(13,'lab-educacao'),(17,'lab-redes');
+-- Dois seguimentos por pesquisador, com conexões dentro e entre áreas.
+INSERT INTO researcher_follows (follower_id, followed_id)
+SELECT person.id, ((person.id - 1 + connection.distance) % 20) + 1
+FROM generate_series(1, 20) AS person(id)
+CROSS JOIN (VALUES (1), (4)) AS connection(distance);
 
--- Os embeddings não são fabricados pelo seed. Na primeira consulta às sugestões
--- o processamento em segundo plano indexa estes registros com o mesmo modelo
--- Cloudflare usado para usuários, grupos e posts criados normalmente.
+-- Dois grupos seguidos por pesquisador, com oito seguidores por grupo.
+WITH labs AS (
+    SELECT ARRAY[
+        'lab-ia', 'lab-saude', 'lab-ambiente', 'lab-educacao', 'lab-redes'
+    ] AS ids
+)
+INSERT INTO group_follows (follower_id, group_id)
+SELECT person.id, labs.ids[(((person.id - 1) / 4 + connection.distance) % 5) + 1]
+FROM generate_series(1, 20) AS person(id)
+CROSS JOIN labs
+CROSS JOIN (VALUES (2), (3)) AS connection(distance);
 
 COMMIT;

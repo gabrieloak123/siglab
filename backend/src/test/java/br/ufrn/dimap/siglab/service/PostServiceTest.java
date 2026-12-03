@@ -25,11 +25,9 @@ class PostServiceTest {
     @Mock ResearchGroupRepository groups;
     @Mock UserRepository users;
     @Mock User_ResearchGroupRepository memberships;
-    @Mock IndexingQueue indexing;
-    @Mock PostLikeRepository likes;
     @Mock ApplicationEventPublisher events;
     PostService service;
-    @BeforeEach void setup() { service=new PostService(posts,groups,users,memberships,indexing,likes,events); }
+    @BeforeEach void setup() { service=new PostService(posts,groups,users,memberships,events); }
 
     private void leader() {
         when(groups.existsById("lab")).thenReturn(true);
@@ -42,16 +40,15 @@ class PostServiceTest {
         CreatePostRequestDTO request=new CreatePostRequestDTO();
         request.setPostType("ARTIGO"); request.setContent("Corpo");
         assertThrows(IllegalArgumentException.class, () -> service.criar("lab","leader@lab.org",request));
-        verifyNoInteractions(posts, indexing);
+        verifyNoInteractions(posts);
     }
-    @Test void otherPostQueuesKeywordGenerationAndIndexing() {
+    @Test void otherPostCanBePublishedWithoutKeywords() {
         leader();
         CreatePostRequestDTO request=new CreatePostRequestDTO();
         request.setPostType("OUTROS"); request.setContent("Corpo"); request.setTitle("Título");
         when(posts.save(any(Post.class))).thenAnswer(invocation -> { Post post=invocation.getArgument(0); post.setId(9L); return post; });
         Post saved=service.criar("lab","leader@lab.org",request);
         assertEquals(0,saved.getKeywords().length);
-        verify(indexing).enqueue("POST", "9");
     }
     @Test void publishingAnnouncesTheFollowers() {
         leader();

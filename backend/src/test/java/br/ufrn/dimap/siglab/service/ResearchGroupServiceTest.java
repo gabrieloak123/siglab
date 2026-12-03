@@ -7,12 +7,12 @@ import br.ufrn.dimap.siglab.model.User_ResearchGroupId;
 import br.ufrn.dimap.siglab.repository.*;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import java.util.List;
 import java.util.Optional;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.*;
 
@@ -24,17 +24,14 @@ class ResearchGroupServiceTest {
     @Mock GroupInviteRepository invites;
     @Mock PasswordEncoder encoder;
     @Mock InterestService interests;
-    @Mock IndexingQueue indexing;
 
-    @Test void flushesGroupBeforeWritingVectorForeignKey() {
+    @Test void returnsTheSavedGroup() {
         String[] fields={"IA","Robótica","Visão"};
         ResearchGroup group=ResearchGroup.builder().group_id("lab").name("Lab").research_fields(fields).build();
         when(interests.three(fields)).thenReturn(fields);
         when(groups.saveAndFlush(group)).thenReturn(group);
-        new ResearchGroupService(groups,members,users,invites,encoder,interests,indexing).save(group);
-        InOrder order=inOrder(groups,indexing);
-        order.verify(groups).saveAndFlush(group);
-        order.verify(indexing).enqueue("GROUP", "lab");
+        var service = new ResearchGroupService(groups,members,users,invites,encoder,interests);
+        assertSame(group, service.save(group));
     }
 
     @Test void refusesToDemoteTheLastLeader() {
@@ -46,7 +43,7 @@ class ResearchGroupServiceTest {
         when(users.findByEmail("leader@example.com")).thenReturn(Optional.of(user));
         when(members.findById(new User_ResearchGroupId("leader@example.com", "lab"))).thenReturn(Optional.of(membership));
         when(members.findByGroupId("lab")).thenReturn(List.of(membership));
-        var service = new ResearchGroupService(groups,members,users,invites,encoder,interests,indexing);
+        var service = new ResearchGroupService(groups,members,users,invites,encoder,interests);
         assertThrows(IllegalStateException.class, () -> service.setMemberLeadership("lab", "leader@example.com", false));
         verify(members, never()).save(any());
     }

@@ -32,20 +32,18 @@ public class ResearchGroupService {
     private final GroupInviteRepository groupInviteRepository;
     private final PasswordEncoder passwordEncoder;
     private final InterestService interests;
-    private final IndexingQueue indexing;
 
     public ResearchGroupService(ResearchGroupRepository researchGroupRepository,
                                 User_ResearchGroupRepository userResearchGroupRepository,
                                 UserRepository userRepository,
                                 GroupInviteRepository groupInviteRepository,
-                                PasswordEncoder passwordEncoder, InterestService interests, IndexingQueue indexing) {
+                                PasswordEncoder passwordEncoder, InterestService interests) {
         this.researchGroupRepository = researchGroupRepository;
         this.userResearchGroupRepository = userResearchGroupRepository;
         this.userRepository = userRepository;
         this.groupInviteRepository = groupInviteRepository;
         this.passwordEncoder = passwordEncoder;
         this.interests = interests;
-        this.indexing = indexing;
     }
 
     /**
@@ -86,9 +84,7 @@ public class ResearchGroupService {
                 throw new ConflictException("Já existe um grupo de pesquisa cadastrado com o ID: " + trimmedId);
             }
         }
-        ResearchGroup saved = researchGroupRepository.saveAndFlush(researchGroup);
-        indexing.enqueue("GROUP", saved.getGroup_id());
-        return saved;
+        return researchGroupRepository.saveAndFlush(researchGroup);
     }
 
     @Transactional
@@ -122,9 +118,7 @@ public class ResearchGroupService {
                     if (groupDetails.getMembers() != null) {
                         group.setMembers(groupDetails.getMembers());
                     }
-                    ResearchGroup saved = researchGroupRepository.save(group);
-                    indexing.enqueue("GROUP", saved.getGroup_id());
-                    return saved;
+                    return researchGroupRepository.save(group);
                 })
                 .orElseThrow(() -> new ResourceNotFoundException("Grupo de pesquisa não encontrado com o ID: " + groupId));
     }

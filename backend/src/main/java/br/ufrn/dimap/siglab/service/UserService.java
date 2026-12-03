@@ -109,7 +109,7 @@ public class UserService {
         }
         if (user.getPassword() != null && !user.getPassword().isBlank()) user.setPassword(passwordEncoder.encode(user.getPassword()));
         User saved = userRepository.save(user);
-        indexing.enqueue("USER", saved.getId().toString());
+        indexing.enqueueProfile(saved.getId());
         return saved;
     }
 
@@ -150,7 +150,7 @@ public class UserService {
                     user.setAuthorId(authorId);
                     user.setInterest_areas(areas);
                     User saved = userRepository.save(user);
-                    indexing.enqueue("USER", saved.getId().toString());
+                    indexing.enqueueProfile(saved.getId());
                     return saved;
                 });
     }

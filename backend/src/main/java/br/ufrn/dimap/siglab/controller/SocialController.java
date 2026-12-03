@@ -7,7 +7,6 @@ import br.ufrn.dimap.siglab.model.User;
 import br.ufrn.dimap.siglab.service.ConferenceCountries;
 import br.ufrn.dimap.siglab.service.ConferenceService;
 import br.ufrn.dimap.siglab.service.SocialService;
-import br.ufrn.dimap.siglab.dto.ResearcherFollowRequest;
 import br.ufrn.dimap.siglab.exception.InvalidConferenceSearchException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
@@ -68,12 +67,12 @@ public class SocialController {
     @GetMapping("/following")
     public Map<String,Object> following(HttpServletRequest req) {
         Long id=me(req);
-        return Map.of("researchers",social.followedResearchers(id),"researcherFollows",social.researcherFollows(id),"groups",social.followedGroups(id));
+        return Map.of("researchers", social.followedResearchers(id), "groups", social.followedGroups(id));
     }
     @PostMapping("/researchers/{id}/follow")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void followResearcher(HttpServletRequest req, @PathVariable Long id, @RequestBody(required=false) ResearcherFollowRequest body) {
-        social.followResearcher(me(req), id, body == null ? null : body.interestAreas());
+    public void followResearcher(HttpServletRequest req, @PathVariable Long id) {
+        social.followResearcher(me(req), id);
     }
     @DeleteMapping("/researchers/{id}/follow")
     @ResponseStatus(HttpStatus.NO_CONTENT)
