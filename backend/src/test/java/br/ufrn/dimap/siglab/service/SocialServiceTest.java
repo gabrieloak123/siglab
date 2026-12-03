@@ -1,8 +1,11 @@
 package br.ufrn.dimap.siglab.service;
 
 import br.ufrn.dimap.siglab.repository.*;
+import br.ufrn.dimap.siglab.integration.EmbeddingProvider;
+import br.ufrn.dimap.siglab.framework.profile.ProfileSnapshot;
+import br.ufrn.dimap.siglab.research.ResearchProfileDefinition;
 import br.ufrn.dimap.siglab.recommendation.SocialRecommendation;
-import br.ufrn.dimap.siglab.exception.ResourceNotFoundException;
+import br.ufrn.dimap.siglab.model.User;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -15,36 +18,52 @@ class SocialServiceTest {
     @Mock UserRepository users;
     @Mock ResearchGroupRepository groups;
     @Mock PostRepository posts;
-    @Mock SocialRecommendation recommendation;
+    @Mock VectorRepository vectors;
     @Mock FollowRepository follows;
     @Mock PostLikeRepository likes;
+    @Mock EmbeddingProvider embeddings;
+    @Mock ResearchProfileDefinition research;
+    @Mock SocialRecommendation recommendation;
     @Test void refusesSelfFollowWithoutWriting() {
         SocialService service = service();
-        assertThrows(IllegalArgumentException.class, () -> service.followResearcher(1L, 1L));
+        assertThrows(IllegalArgumentException.class, () -> service.followResearcher(1L,1L,null));
         verifyNoInteractions(follows);
     }
     @Test void followingExistingResearcherIsIdempotentInRepository() {
         SocialService service = service();
-        when(users.existsById(2L)).thenReturn(true);
-        service.followResearcher(1L, 2L);
-        verify(follows).researcher(1L, 2L);
+        when(users.findById(2L)).thenReturn(java.util.Optional.of(User.builder().id(2L).build()));
+        when(research.read(2L)).thenReturn(java.util.Optional.of(new ProfileSnapshot(2L, java.util.Map.of("interest_areas", new String[]{"IA", "Saúde", "Robótica"}))));
+        service.followResearcher(1L,2L, null);
+        verify(follows).researcher(1L,2L,null,null);
     }
-    @Test void refusesToFollowAnUnknownResearcher() {
+    @Test void followsOnlyAValidatedResearchArea() {
         SocialService service = service();
-        assertThrows(ResourceNotFoundException.class, () -> service.followResearcher(1L, 2L));
-        verifyNoInteractions(follows);
+        var vector=new float[1024];
+        when(users.findById(2L)).thenReturn(java.util.Optional.of(User.builder().id(2L).build()));
+        when(research.read(2L)).thenReturn(java.util.Optional.of(new ProfileSnapshot(2L, java.util.Map.of("interest_areas", new String[]{"IA na Medicina", "Medicina", "Robótica"}))));
+        when(embeddings.embed("IA na Medicina")).thenReturn(vector);
+        service.followResearcher(1L, 2L, new String[]{"ia na medicina"});
+        verify(follows).researcher(eq(1L), eq(2L), argThat(value -> java.util.Arrays.equals(value, new String[]{"IA na Medicina"})), same(vector));
     }
-    @Test void followedFeedDelegatesToTheConfiguredStrategy() {
+    @Test void refusesAreaThatDoesNotBelongToResearcher() {
+        SocialService service = service();
+        when(users.findById(2L)).thenReturn(java.util.Optional.of(User.builder().id(2L).build()));
+        when(research.read(2L)).thenReturn(java.util.Optional.of(new ProfileSnapshot(2L, java.util.Map.of("interest_areas", new String[]{"Medicina"}))));
+        assertThrows(IllegalArgumentException.class, () -> service.followResearcher(1L, 2L, new String[]{"IA"}));
+        verifyNoInteractions(embeddings, follows);
+    }
+    @Test void followedFeedUsesRecommendation() {
         SocialService service = service();
         when(recommendation.posts(1L, true)).thenReturn(java.util.List.of());
         assertTrue(service.feed(1L, true).isEmpty());
         verify(recommendation).posts(1L, true);
+        verifyNoInteractions(vectors);
     }
     @Test void recentPostsDoNotRequireRecommendationBackfill() {
         SocialService service = service();
         when(posts.findTop6ByOrderByCreatedAtDesc()).thenReturn(java.util.List.of());
         assertTrue(service.recentPosts().isEmpty());
-        verifyNoInteractions(recommendation);
+        verifyNoInteractions(vectors);
     }
     @Test void likesExistingPostIdempotently() {
         SocialService service = service();
@@ -52,6 +71,7 @@ class SocialServiceTest {
         when(likes.count(7L)).thenReturn(3L);
         assertEquals(new SocialService.PostLike(true, 3), service.likePost(1L, 7L));
         verify(likes).like(1L, 7L);
+        verify(likes).refreshVector(1L);
     }
-    private SocialService service() { return new SocialService(users, groups, posts, follows, likes, recommendation); }
+    private SocialService service() { return new SocialService(users, groups, posts, vectors, follows, likes, embeddings, research, recommendation, 0.65); }
 }

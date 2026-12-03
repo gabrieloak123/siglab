@@ -2,13 +2,14 @@ package br.ufrn.dimap.siglab.service;
 
 import br.ufrn.dimap.siglab.model.Coluna;
 import br.ufrn.dimap.siglab.model.GroupMetric;
-import br.ufrn.dimap.siglab.model.User;
 import br.ufrn.dimap.siglab.model.Post;
 import br.ufrn.dimap.siglab.model.Tarefa;
+import br.ufrn.dimap.siglab.model.User;
 import br.ufrn.dimap.siglab.repository.ColunaRepository;
 import br.ufrn.dimap.siglab.repository.PostRepository;
 import br.ufrn.dimap.siglab.repository.TarefaRepository;
-import br.ufrn.dimap.siglab.repository.User_ResearchGroupRepository;
+import br.ufrn.dimap.siglab.research.ResearchMembershipRepository;
+import br.ufrn.dimap.siglab.research.ResearchProfileDefinition;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
@@ -26,12 +27,13 @@ public class SiglabDashboardConfiguration {
 
     @Bean
     GroupDashboardDefinition<Context> siglabDashboard(
-            User_ResearchGroupRepository memberships,
+            ResearchMembershipRepository memberships,
+            ResearchProfileDefinition research,
             ColunaRepository columns,
             TarefaRepository tasks, PostRepository posts
     ) {
         return new GroupDashboardDefinition<>(
-                groupId -> loadContext(groupId, memberships, columns, tasks, posts),
+                groupId -> loadContext(groupId, memberships, research, columns, tasks, posts),
                 List.of(
                         new GroupMetric<>("members", "Total de membros",
                                 context -> new GroupMetric.Total(context.memberCount())),
@@ -53,7 +55,8 @@ public class SiglabDashboardConfiguration {
 
     private Context loadContext(
             String groupId,
-            User_ResearchGroupRepository memberships,
+            ResearchMembershipRepository memberships,
+            ResearchProfileDefinition research,
             ColunaRepository columns,
             TarefaRepository tasks, PostRepository posts
     ) {
@@ -76,7 +79,8 @@ public class SiglabDashboardConfiguration {
                 rankMembers(members, groupColumns, groupTasks),
                 countPostsByType(groupPosts),
                 countTerms(groupPosts.stream().map(Post::getTags)),
-                countTerms(members.stream().map(User::getInterestAreas)));
+                countTerms(members.stream().map(u -> (String[]) research.read(u.getId())
+                        .map(p -> p.attributes().get("interest_areas")).orElse(null))));
     }
 
     private List<GroupMetric.Item> rankMembers(

@@ -10,6 +10,9 @@ import br.ufrn.dimap.siglab.model.User;
 import br.ufrn.dimap.siglab.repository.ConferenceRepository;
 import br.ufrn.dimap.siglab.repository.ConferenceRepository.StoredVenue;
 import br.ufrn.dimap.siglab.repository.UserRepository;
+import br.ufrn.dimap.siglab.framework.profile.ProfileSnapshot;
+import br.ufrn.dimap.siglab.research.ResearchProfileDefinition;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -32,9 +35,10 @@ class ConferenceServiceTest {
     @Mock ConferenceClient client;
     @Mock ConferenceRepository conferences;
     @Mock EmbeddingClient embeddings;
+    @Mock ResearchProfileDefinition research;
     ConferenceService service;
 
-    @BeforeEach void setup() { service = new ConferenceService(users, client, conferences, embeddings); }
+    @BeforeEach void setup() { service = new ConferenceService(users, client, conferences, embeddings, research); }
 
     @Test void mapsPortugueseAndEnglishAreasToApiFields() {
         assertEquals(List.of("ai", "vision", "security"),
@@ -66,8 +70,9 @@ class ConferenceServiceTest {
     }
 
     @Test void fetchesAndStoresWhenCacheIsMissing() {
-        User user = User.builder().id(7L).interest_areas(new String[]{"Redes Neurais", "Segurança", "Dados"}).build();
+        User user = User.builder().id(7L).build();
         when(users.findById(7L)).thenReturn(Optional.of(user));
+        when(research.read(7L)).thenReturn(Optional.of(new ProfileSnapshot(7L, Map.of("interest_areas", new String[]{"Redes Neurais", "Segurança", "Dados"}))));
         when(conferences.refreshedAt(any())).thenReturn(Optional.empty());
         when(client.search(eq("ai"), isNull(), any())).thenReturn(
                 List.of(new Venue(1, "ICML", "International Conference on Machine Learning",
@@ -89,8 +94,9 @@ class ConferenceServiceTest {
     }
 
     @Test void skipsApiCallWhenCacheIsFresh() {
-        User user = User.builder().id(7L).interest_areas(new String[]{"Robótica", "Visão", "Bioinformática"}).build();
+        User user = User.builder().id(7L).build();
         when(users.findById(7L)).thenReturn(Optional.of(user));
+        when(research.read(7L)).thenReturn(Optional.of(new ProfileSnapshot(7L, Map.of("interest_areas", new String[]{"Robótica", "Visão", "Bioinformática"}))));
         when(conferences.refreshedAt(any())).thenReturn(Optional.of(LocalDateTime.now()));
         when(conferences.hasUserVector(7L)).thenReturn(true);
         when(conferences.ranked(eq(7L), any(), eq(6), eq(true))).thenReturn(List.of());
@@ -102,8 +108,9 @@ class ConferenceServiceTest {
     }
 
     @Test void usesDateOrderingWhenUserHasNoVector() {
-        User user = User.builder().id(7L).interest_areas(new String[]{"Energia", "Materiais", "Civil"}).build();
+        User user = User.builder().id(7L).build();
         when(users.findById(7L)).thenReturn(Optional.of(user));
+        when(research.read(7L)).thenReturn(Optional.of(new ProfileSnapshot(7L, Map.of("interest_areas", new String[]{"Energia", "Materiais", "Civil"}))));
         when(conferences.refreshedAt(any())).thenReturn(Optional.of(LocalDateTime.now()));
         when(conferences.hasUserVector(7L)).thenReturn(false);
         when(conferences.ranked(eq(7L), any(), eq(6), eq(false))).thenReturn(List.of());
@@ -115,6 +122,7 @@ class ConferenceServiceTest {
 
     @Test void returnsEmptyWhenProfileHasNoInterestAreas() {
         when(users.findById(7L)).thenReturn(Optional.of(User.builder().id(7L).build()));
+        when(research.read(7L)).thenReturn(Optional.of(new ProfileSnapshot(7L, Map.of())));
 
         assertTrue(service.recommend(7L).isEmpty());
 
@@ -122,8 +130,9 @@ class ConferenceServiceTest {
     }
 
     @Test void propagatesApiFailureAsExternalServiceError() {
-        User user = User.builder().id(7L).interest_areas(new String[]{"Futebol", "Democracia", "Formula 1"}).build();
+        User user = User.builder().id(7L).build();
         when(users.findById(7L)).thenReturn(Optional.of(user));
+        when(research.read(7L)).thenReturn(Optional.of(new ProfileSnapshot(7L, Map.of("interest_areas", new String[]{"Futebol", "Democracia", "Formula 1"}))));
         when(conferences.refreshedAt("q:futebol")).thenReturn(Optional.empty());
         when(client.search(isNull(), eq("futebol"), any()))
                 .thenThrow(new ExternalServiceException("Cota diária da Conference Partner API esgotada; tente mais tarde."));
@@ -138,8 +147,9 @@ class ConferenceServiceTest {
     @Test void keepsOrderReturnedBySimilarityRanking() {
         var first = ConferenceSuggestionDTO.builder().id(1L).build();
         var second = ConferenceSuggestionDTO.builder().id(2L).build();
-        User user = User.builder().id(7L).interest_areas(new String[]{"IA", "Web", "Educação"}).build();
+        User user = User.builder().id(7L).build();
         when(users.findById(7L)).thenReturn(Optional.of(user));
+        when(research.read(7L)).thenReturn(Optional.of(new ProfileSnapshot(7L, Map.of("interest_areas", new String[]{"IA", "Web", "Educação"}))));
         when(conferences.refreshedAt(any())).thenReturn(Optional.of(LocalDateTime.now()));
         when(conferences.hasUserVector(7L)).thenReturn(true);
         when(conferences.ranked(eq(7L), any(), eq(6), eq(true))).thenReturn(List.of(first, second));

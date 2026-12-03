@@ -18,8 +18,7 @@ public final class EligibleCandidates {
             WHERE f.follower_id = :userId AND f.group_id = g.group_id)
           AND NOT EXISTS (
             SELECT 1 FROM user_research_group member
-            JOIN users u ON u.email = member.user_email
-            WHERE u.id = :userId AND member.group_id = g.group_id)
+            WHERE member.user_id = :userId AND member.group_id = g.group_id)
         """;
 
     public static final String POSTS = """

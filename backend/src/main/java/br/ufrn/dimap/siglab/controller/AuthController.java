@@ -1,97 +1,109 @@
 package br.ufrn.dimap.siglab.controller;
 
 import br.ufrn.dimap.siglab.dto.*;
-import br.ufrn.dimap.siglab.exception.AccessDeniedException;
-import br.ufrn.dimap.siglab.service.InterestService;
-import br.ufrn.dimap.siglab.service.OrcidService;
 import br.ufrn.dimap.siglab.model.User;
-import br.ufrn.dimap.siglab.repository.UserRepository;
+import br.ufrn.dimap.siglab.research.ResearchUserResponse;
+import br.ufrn.dimap.siglab.research.ResearchUserViewAssembler;
 import br.ufrn.dimap.siglab.service.AuthService;
+import br.ufrn.dimap.siglab.service.OrcidService;
 import br.ufrn.dimap.siglab.service.SessionUser;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.*;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.web.servlet.view.RedirectView;
-import java.util.List;
+import org.springframework.http.*;
+import org.springframework.web.bind.annotation.*;
+
+import java.net.URI;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.Base64;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 @RestController
 @RequestMapping("/api/auth")
+@CrossOrigin(origins = "*")
 public class AuthController {
     private final AuthService auth;
-    private final UserRepository users;
-    private final InterestService interests;
-    private final SessionUser sessionUser;
+    private final SessionUser session;
     private final OrcidService orcid;
-    private final String appBaseUrl;
-    public AuthController(AuthService auth, UserRepository users, InterestService interests, SessionUser sessionUser,
-                          OrcidService orcid, @Value("${APP_BASE_URL:http://localhost:3000}") String appBaseUrl) {
-        this.auth=auth; this.users=users; this.interests=interests; this.sessionUser=sessionUser; this.orcid=orcid; this.appBaseUrl=appBaseUrl;
+    private final ResearchUserViewAssembler researchUsers;
+    private final Map<String, PendingOrcid> pending = new ConcurrentHashMap<>();
+    private final String frontendBaseUrl;
+
+    public AuthController(AuthService auth, SessionUser session, OrcidService orcid,
+                          ResearchUserViewAssembler researchUsers,
+                          @Value("${app.frontend-base-url:http://localhost:3000}") String frontendBaseUrl) {
+        this.auth = auth; this.session = session; this.orcid = orcid; this.researchUsers = researchUsers;
+        this.frontendBaseUrl = frontendBaseUrl;
     }
-    private User session(HttpServletRequest request, User user) {
-        HttpSession old = request.getSession(false);
-        if (old != null) old.invalidate();
-        request.getSession(true).setAttribute("userId", user.getId());
-        return user;
-    }
+
     @PostMapping("/register")
-    @ResponseStatus(HttpStatus.CREATED)
-    public User register(@Valid @RequestBody RegistrationRequest body, HttpServletRequest request) {
-        return session(request, auth.register(body));
+    public ResponseEntity<?> register(@Valid @RequestBody RegistrationRequest request, HttpServletRequest servletRequest) {
+        return authenticated(auth.register(request), servletRequest);
     }
+
     @PostMapping("/login")
-    public User login(@Valid @RequestBody LoginRequest body, HttpServletRequest request) {
-        return session(request, auth.login(body.email(), body.password()));
+    public ResponseEntity<?> login(@Valid @RequestBody LoginRequest request, HttpServletRequest servletRequest) {
+        return authenticated(auth.login(request.email(), request.password()), servletRequest);
     }
+
     @PostMapping("/google")
-    public User google(@Valid @RequestBody GoogleLoginRequest body, HttpServletRequest request) {
-        return session(request, auth.google(body));
+    public ResponseEntity<?> google(@Valid @RequestBody GoogleLoginRequest request, HttpServletRequest servletRequest) {
+        return authenticated(auth.google(request), servletRequest);
     }
+
     @PostMapping("/google/preview")
-    public GooglePreviewResponse googlePreview(@RequestBody java.util.Map<String,String> body) {
-        String credential=body.get("credential");
-        if (credential == null || credential.isBlank()) throw new IllegalArgumentException("Credencial Google é obrigatória.");
-        return auth.previewGoogle(credential);
+    public GooglePreviewResponse googlePreview(@Valid @RequestBody GooglePreviewRequest request) {
+        return auth.previewGoogle(request.credential());
     }
-    @PostMapping("/google/link")
-    public User linkGoogle(@RequestBody java.util.Map<String, String> body, HttpServletRequest request) {
-        String credential = body.get("credential");
-        if (credential == null || credential.isBlank()) throw new IllegalArgumentException("Credencial Google é obrigatória.");
-        return auth.linkGoogle(sessionUser.require(request), credential);
-    }
-    @PostMapping("/logout")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void logout(HttpServletRequest request) {
-        HttpSession session = request.getSession(false);
-        if (session != null) session.invalidate();
-    }
+
     @GetMapping("/me")
-    public User me(HttpServletRequest request) {
-        HttpSession session = request.getSession(false);
-        if (session == null || !(session.getAttribute("userId") instanceof Long id)) throw new br.ufrn.dimap.siglab.exception.AuthenticationRequiredException("Entre para continuar.");
-        return users.findById(id).orElseThrow(() -> new br.ufrn.dimap.siglab.exception.AuthenticationRequiredException("Sessão inválida."));
+    public ResponseEntity<?> me(HttpServletRequest request) {
+        return session.current(request)
+                .<ResponseEntity<?>>map(user -> ResponseEntity.ok(researchUsers.toResponse(user)))
+                .orElseGet(() -> ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message","Não autenticado")));
     }
-    @GetMapping("/scholar/{authorId}")
-    public List<String> scholar(@PathVariable String authorId) { return interests.scholarInterests(authorId); }
+
+    @PostMapping("/google/link")
+    public ResponseEntity<?> linkGoogle(@Valid @RequestBody GooglePreviewRequest request, HttpServletRequest servletRequest) {
+        return authenticated(auth.linkGoogle(session.require(servletRequest), request.credential()), servletRequest);
+    }
+
+    @PostMapping("/logout")
+    public ResponseEntity<?> logout(HttpServletRequest request) {
+        return ResponseEntity.ok().header(HttpHeaders.SET_COOKIE, session.clear(request).toString())
+                .body(Map.of("message","Sessão encerrada"));
+    }
+
     @GetMapping("/orcid/status")
-    public java.util.Map<String,Boolean> orcidStatus() { return java.util.Map.of("configured", orcid != null && orcid.configured()); }
+    public Map<String, Boolean> orcidStatus() { return Map.of("configured", orcid.configured()); }
+
     @GetMapping("/orcid/start")
-    public RedirectView orcidStart(HttpServletRequest request) {
-        sessionUser.require(request);
-        String state=java.util.UUID.randomUUID().toString();
-        request.getSession().setAttribute("orcidState", state);
-        return new RedirectView(orcid.authorizationUrl(state));
+    public ResponseEntity<?> orcidStart(HttpServletRequest request) {
+        User user = session.require(request);
+        if (!orcid.configured()) return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("message","ORCID não configurado"));
+        String state = UUID.randomUUID().toString();
+        pending.put(state, new PendingOrcid(user.getId(), System.currentTimeMillis() + Duration.ofMinutes(10).toMillis()));
+        return ResponseEntity.status(HttpStatus.FOUND).location(URI.create(orcid.authorizationUrl(state))).build();
     }
+
     @GetMapping("/orcid/callback")
-    public RedirectView orcidCallback(@RequestParam String code, @RequestParam String state, HttpServletRequest request) {
-        Object expected=request.getSession().getAttribute("orcidState");
-        request.getSession().removeAttribute("orcidState");
-        if (!(expected instanceof String value) || !java.security.MessageDigest.isEqual(value.getBytes(), state.getBytes()))
-            throw new AccessDeniedException("Estado OAuth do ORCID inválido.");
-        User user=sessionUser.require(request);
-        orcid.link(user.getId(), code);
-        return new RedirectView(appBaseUrl + "/?orcid=linked");
+    public ResponseEntity<Void> orcidCallback(@RequestParam String code, @RequestParam String state) {
+        PendingOrcid entry = pending.remove(state);
+        String redirect = frontendBaseUrl + "/?orcid=";
+        if (entry == null || entry.expiresAt < System.currentTimeMillis()) return redirect(redirect + "error&reason=" + enc("Sessão ORCID expirada."));
+        try { orcid.link(entry.userId, code); return redirect(redirect + "ok"); }
+        catch (Exception ex) { return redirect(redirect + "error&reason=" + enc(ex.getMessage())); }
     }
+
+    private ResponseEntity<ResearchUserResponse> authenticated(User user, HttpServletRequest request) {
+        session.create(request, user);
+        return ResponseEntity.ok(researchUsers.toResponse(user));
+    }
+    private ResponseEntity<Void> redirect(String location) { return ResponseEntity.status(HttpStatus.FOUND).location(URI.create(location)).build(); }
+    private String enc(String text) { return URLEncoder.encode(text == null ? "Falha ORCID" : text, StandardCharsets.UTF_8); }
+    private record PendingOrcid(Long userId, long expiresAt) {}
 }

@@ -10,7 +10,7 @@ import br.ufrn.dimap.siglab.repository.ColunaRepository;
 import br.ufrn.dimap.siglab.repository.ResearchGroupRepository;
 import br.ufrn.dimap.siglab.repository.TarefaRepository;
 import br.ufrn.dimap.siglab.repository.UserRepository;
-import br.ufrn.dimap.siglab.repository.User_ResearchGroupRepository;
+import br.ufrn.dimap.siglab.research.ResearchProfileDefinition;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,18 +21,18 @@ public class TarefaService {
     private final ColunaRepository colunaRepository;
     private final ResearchGroupRepository researchGroupRepository;
     private final UserRepository userRepository;
-    private final User_ResearchGroupRepository userResearchGroupRepository;
+    private final ResearchProfileDefinition research;
 
     public TarefaService(TarefaRepository tarefaRepository,
                          ColunaRepository colunaRepository,
                          ResearchGroupRepository researchGroupRepository,
                          UserRepository userRepository,
-                         User_ResearchGroupRepository userResearchGroupRepository) {
+                         ResearchProfileDefinition research) {
         this.tarefaRepository = tarefaRepository;
         this.colunaRepository = colunaRepository;
         this.researchGroupRepository = researchGroupRepository;
         this.userRepository = userRepository;
-        this.userResearchGroupRepository = userResearchGroupRepository;
+        this.research = research;
     }
 
     @Transactional
@@ -88,31 +88,47 @@ public class TarefaService {
     }
 
     private Tarefa buscarTarefaDoGrupo(Long tarefaId, String idGrupo) {
-        return tarefaRepository.findByIdAndIdGrupo(tarefaId, idGrupo)
+        Tarefa tarefa = tarefaRepository.findById(tarefaId)
                 .orElseThrow(() -> new ResourceNotFoundException(
-                        "Tarefa nao encontrada no grupo informado com o ID: " + tarefaId));
+                        "Tarefa nao encontrada com o ID: " + tarefaId));
+        if (!idGrupo.equals(tarefa.getIdGrupo())) {
+            throw new IllegalArgumentException(
+                    "A tarefa nao pertence ao grupo informado");
+        }
+        return tarefa;
     }
 
     private Coluna buscarColunaDoGrupo(Long colunaId, String idGrupo) {
-        return colunaRepository.findByIdAndIdGrupoPesquisa(colunaId, idGrupo)
+        if (colunaId == null) {
+            throw new IllegalArgumentException("O id da coluna e obrigatorio");
+        }
+        Coluna coluna = colunaRepository.findById(colunaId)
                 .orElseThrow(() -> new ResourceNotFoundException(
-                        "Coluna nao encontrada no grupo informado com o ID: " + colunaId));
-    }
-
-    private void validarResponsavel(Long usuarioId, String idGrupo) {
-        if (usuarioId != null) {
-            validarMembro(usuarioId, idGrupo, "usuario atribuido");
-        }
-    }
-
-    private void validarMembro(Long usuarioId, String idGrupo, String papel) {
-        if (!userRepository.existsById(usuarioId)) {
-            throw new ResourceNotFoundException(
-                    "Usuario " + papel + " nao encontrado com o ID: " + usuarioId);
-        }
-        if (!userResearchGroupRepository.existsMemberByUserIdAndGroupId(usuarioId, idGrupo)) {
+                        "Coluna nao encontrada com o ID: " + colunaId));
+        if (!idGrupo.equals(coluna.getIdGrupoPesquisa())) {
             throw new IllegalArgumentException(
-                    "O " + papel + " deve ser membro do grupo de pesquisa.");
+                    "A coluna informada nao pertence ao grupo: " + idGrupo);
+        }
+        return coluna;
+    }
+
+    private void validarResponsavel(Long userId, String idGrupo) {
+        if (userId != null) {
+            validarMembro(userId, idGrupo, "responsavel");
+        }
+    }
+
+    private void validarMembro(Long userId, String idGrupo, String papel) {
+        if (userId == null) {
+            throw new IllegalArgumentException("O id do " + papel + " e obrigatorio");
+        }
+        if (!userRepository.existsById(userId)) {
+            throw new ResourceNotFoundException(
+                    "Usuario nao encontrado com o ID: " + userId);
+        }
+        if (!research.isMember(userId, idGrupo)) {
+            throw new IllegalArgumentException(
+                    "O usuario informado nao pertence ao grupo: " + idGrupo);
         }
     }
 }

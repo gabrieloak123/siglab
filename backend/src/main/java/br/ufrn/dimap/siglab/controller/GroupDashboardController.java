@@ -1,7 +1,7 @@
 package br.ufrn.dimap.siglab.controller;
 
 import br.ufrn.dimap.siglab.exception.AccessDeniedException;
-import br.ufrn.dimap.siglab.repository.User_ResearchGroupRepository;
+import br.ufrn.dimap.siglab.research.ResearchProfileDefinition;
 import br.ufrn.dimap.siglab.service.GroupDashboardDefinition;
 import br.ufrn.dimap.siglab.service.SessionUser;
 import br.ufrn.dimap.siglab.service.SiglabDashboardConfiguration;
@@ -14,16 +14,16 @@ import org.springframework.web.bind.annotation.RestController;
 public class GroupDashboardController {
 
     private final SessionUser sessionUser;
-    private final User_ResearchGroupRepository memberships;
+    private final ResearchProfileDefinition research;
     private final GroupDashboardDefinition<SiglabDashboardConfiguration.Context> dashboard;
 
     public GroupDashboardController(
             SessionUser sessionUser,
-            User_ResearchGroupRepository memberships,
+            ResearchProfileDefinition research,
             GroupDashboardDefinition<SiglabDashboardConfiguration.Context> dashboard
     ) {
         this.sessionUser = sessionUser;
-        this.memberships = memberships;
+        this.research = research;
         this.dashboard = dashboard;
     }
 
@@ -33,7 +33,7 @@ public class GroupDashboardController {
             HttpServletRequest request
     ) {
         var user = sessionUser.require(request);
-        if (!memberships.existsMemberByUserIdAndGroupId(user.getId(), groupId)) {
+        if (!research.isMember(user.getId(), groupId)) {
             throw new AccessDeniedException("Apenas membros podem acessar o dashboard do grupo.");
         }
         return dashboard.calculate(groupId);

@@ -33,10 +33,18 @@ function GroupOverview({ groupId }: { groupId: string }) {
             {area.user ? (
               <DashboardMetrics groupId={groupId} />
             ) : (
-              <p>
-                <Link href="/" className="underline">Entre na sua conta</Link>{" "}
-                para consultar os indicadores do grupo.
-              </p>
+              <div className="space-y-3">
+                <p>
+                  <Link href="/" className="underline">Entre na sua conta</Link>{" "}
+                  para consultar os indicadores do grupo.
+                </p>
+                <p>
+                  <Link href={`/groups/${encodeURIComponent(groupId)}/posts`} className="underline">
+                    Ver posts do grupo
+                  </Link>{" "}
+                  para conhecer as publicações sem precisar fazer login.
+                </p>
+              </div>
             )}
           </section>
         </>
