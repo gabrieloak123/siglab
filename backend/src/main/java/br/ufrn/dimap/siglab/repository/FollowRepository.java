@@ -58,7 +58,7 @@ public class FollowRepository {
             FROM group_follows f JOIN users u ON u.id=f.follower_id
             WHERE f.group_id=? ORDER BY u.id
             """, (rs, row) -> new Follower(rs.getLong("follower_id"), rs.getString("email"), rs.getString("name"),
-                (String[]) rs.getArray("interest_areas") == null ? null : (String[]) rs.getArray("interest_areas").getArray()),
+                rs.getArray("interest_areas") == null ? null : (String[]) rs.getArray("interest_areas").getArray()),
                 groupId);
     }
     /**
@@ -73,6 +73,6 @@ public class FollowRepository {
             FROM researcher_follows f JOIN users u ON u.id=f.follower_id
             WHERE f.followed_id=? ORDER BY u.id
             """, (rs, row) -> new Follower(rs.getLong("follower_id"), rs.getString("email"), rs.getString("name"),
-                (String[]) rs.getArray("interest_areas") == null ? null : (String[]) rs.getArray("interest_areas").getArray()), followedId);
+                rs.getArray("interest_areas") == null ? null : (String[]) rs.getArray("interest_areas").getArray()), followedId);
     }
 }
