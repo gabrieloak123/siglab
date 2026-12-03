@@ -23,19 +23,19 @@ class PostControllerTest {
 
     @Test void listsGroupPostsForAnonymousVisitors() {
         when(session.find(request)).thenReturn(Optional.empty());
-        when(posts.listar("lab", null)).thenReturn(List.of(Post.builder().id(1L).build()));
+        when(posts.list("lab", null)).thenReturn(List.of(Post.builder().id(1L).build()));
         assertEquals(1, controller.list("lab", request).size());
     }
 
     @Test void readsTheGroupPostOfAnAnonymousVisitor() {
         when(session.find(request)).thenReturn(Optional.empty());
-        when(posts.buscar("lab", 7L, null)).thenReturn(Post.builder().id(7L).build());
+        when(posts.get("lab", 7L, null)).thenReturn(Post.builder().id(7L).build());
         assertEquals(7L, controller.get("lab", 7L, request).getId());
     }
 
     @Test void usesTheSessionUserWhenAuthenticated() {
         when(session.find(request)).thenReturn(Optional.of(User.builder().email("leitor@lab.org").build()));
         controller.list("lab", request);
-        verify(posts).listar("lab", "leitor@lab.org");
+        verify(posts).list("lab", "leitor@lab.org");
     }
 }
