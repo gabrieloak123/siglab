@@ -34,7 +34,7 @@ class FollowerNotificationServiceTest {
     }
 
     private FollowRepository.Follower follower(long id, String email, String name) {
-        return new FollowRepository.Follower(id, email, name);
+        return new FollowRepository.Follower(id, email, name, null);
     }
 
     private PostPublishedEvent event(String title, String content, String... keywords) {

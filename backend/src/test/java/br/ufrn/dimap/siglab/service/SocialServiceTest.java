@@ -4,6 +4,7 @@ import br.ufrn.dimap.siglab.repository.*;
 import br.ufrn.dimap.siglab.integration.EmbeddingProvider;
 import br.ufrn.dimap.siglab.framework.profile.ProfileSnapshot;
 import br.ufrn.dimap.siglab.research.ResearchProfileDefinition;
+import br.ufrn.dimap.siglab.recommendation.SocialRecommendation;
 import br.ufrn.dimap.siglab.model.User;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -22,6 +23,7 @@ class SocialServiceTest {
     @Mock PostLikeRepository likes;
     @Mock EmbeddingProvider embeddings;
     @Mock ResearchProfileDefinition research;
+    @Mock SocialRecommendation recommendation;
     @Test void refusesSelfFollowWithoutWriting() {
         SocialService service = service();
         assertThrows(IllegalArgumentException.class, () -> service.followResearcher(1L,1L,null));
@@ -50,11 +52,12 @@ class SocialServiceTest {
         assertThrows(IllegalArgumentException.class, () -> service.followResearcher(1L, 2L, new String[]{"IA"}));
         verifyNoInteractions(embeddings, follows);
     }
-    @Test void followedFeedUsesSemanticDistanceLimit() {
+    @Test void followedFeedUsesRecommendation() {
         SocialService service = service();
-        when(vectors.suggestedPosts(1L, true, 0.65)).thenReturn(java.util.List.of());
+        when(recommendation.posts(1L, true)).thenReturn(java.util.List.of());
         assertTrue(service.feed(1L, true).isEmpty());
-        verify(vectors).suggestedPosts(1L, true, 0.65);
+        verify(recommendation).posts(1L, true);
+        verifyNoInteractions(vectors);
     }
     @Test void recentPostsDoNotRequireRecommendationBackfill() {
         SocialService service = service();
@@ -70,5 +73,5 @@ class SocialServiceTest {
         verify(likes).like(1L, 7L);
         verify(likes).refreshVector(1L);
     }
-    private SocialService service() { return new SocialService(users, groups, posts, vectors, follows, likes, embeddings, research, 0.65); }
+    private SocialService service() { return new SocialService(users, groups, posts, vectors, follows, likes, embeddings, research, recommendation, 0.65); }
 }
