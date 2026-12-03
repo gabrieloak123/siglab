@@ -1,8 +1,8 @@
 package br.ufrn.dimap.siglab.service;
 
 import br.ufrn.dimap.siglab.repository.*;
-import br.ufrn.dimap.siglab.integration.EmbeddingProvider;
-import br.ufrn.dimap.siglab.model.User;
+import br.ufrn.dimap.siglab.recommendation.SocialRecommendation;
+import br.ufrn.dimap.siglab.exception.ResourceNotFoundException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -15,46 +15,36 @@ class SocialServiceTest {
     @Mock UserRepository users;
     @Mock ResearchGroupRepository groups;
     @Mock PostRepository posts;
-    @Mock VectorRepository vectors;
+    @Mock SocialRecommendation recommendation;
     @Mock FollowRepository follows;
     @Mock PostLikeRepository likes;
-    @Mock EmbeddingProvider embeddings;
     @Test void refusesSelfFollowWithoutWriting() {
         SocialService service = service();
-        assertThrows(IllegalArgumentException.class, () -> service.followResearcher(1L,1L,null));
+        assertThrows(IllegalArgumentException.class, () -> service.followResearcher(1L, 1L));
         verifyNoInteractions(follows);
     }
     @Test void followingExistingResearcherIsIdempotentInRepository() {
         SocialService service = service();
-        when(users.findById(2L)).thenReturn(java.util.Optional.of(User.builder().id(2L).interest_areas(new String[]{"IA", "Saúde", "Robótica"}).build()));
-        service.followResearcher(1L,2L, null);
-        verify(follows).researcher(1L,2L,null,null);
+        when(users.existsById(2L)).thenReturn(true);
+        service.followResearcher(1L, 2L);
+        verify(follows).researcher(1L, 2L);
     }
-    @Test void followsOnlyAValidatedResearchArea() {
+    @Test void refusesToFollowAnUnknownResearcher() {
         SocialService service = service();
-        var vector=new float[1024];
-        when(users.findById(2L)).thenReturn(java.util.Optional.of(User.builder().id(2L).interest_areas(new String[]{"IA na Medicina", "Medicina", "Robótica"}).build()));
-        when(embeddings.embed("IA na Medicina")).thenReturn(vector);
-        service.followResearcher(1L, 2L, new String[]{"ia na medicina"});
-        verify(follows).researcher(eq(1L), eq(2L), argThat(value -> java.util.Arrays.equals(value, new String[]{"IA na Medicina"})), same(vector));
+        assertThrows(ResourceNotFoundException.class, () -> service.followResearcher(1L, 2L));
+        verifyNoInteractions(follows);
     }
-    @Test void refusesAreaThatDoesNotBelongToResearcher() {
+    @Test void followedFeedDelegatesToTheConfiguredStrategy() {
         SocialService service = service();
-        when(users.findById(2L)).thenReturn(java.util.Optional.of(User.builder().id(2L).interest_areas(new String[]{"Medicina"}).build()));
-        assertThrows(IllegalArgumentException.class, () -> service.followResearcher(1L, 2L, new String[]{"IA"}));
-        verifyNoInteractions(embeddings, follows);
-    }
-    @Test void followedFeedUsesSemanticDistanceLimit() {
-        SocialService service = service();
-        when(vectors.suggestedPosts(1L, true, 0.65)).thenReturn(java.util.List.of());
+        when(recommendation.posts(1L, true)).thenReturn(java.util.List.of());
         assertTrue(service.feed(1L, true).isEmpty());
-        verify(vectors).suggestedPosts(1L, true, 0.65);
+        verify(recommendation).posts(1L, true);
     }
     @Test void recentPostsDoNotRequireRecommendationBackfill() {
         SocialService service = service();
         when(posts.findTop6ByOrderByCreatedAtDesc()).thenReturn(java.util.List.of());
         assertTrue(service.recentPosts().isEmpty());
-        verifyNoInteractions(vectors);
+        verifyNoInteractions(recommendation);
     }
     @Test void likesExistingPostIdempotently() {
         SocialService service = service();
@@ -62,7 +52,6 @@ class SocialServiceTest {
         when(likes.count(7L)).thenReturn(3L);
         assertEquals(new SocialService.PostLike(true, 3), service.likePost(1L, 7L));
         verify(likes).like(1L, 7L);
-        verify(likes).refreshVector(1L);
     }
-    private SocialService service() { return new SocialService(users, groups, posts, vectors, follows, likes, embeddings, 0.65); }
+    private SocialService service() { return new SocialService(users, groups, posts, follows, likes, recommendation); }
 }

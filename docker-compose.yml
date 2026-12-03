@@ -49,7 +49,6 @@ services:
       SMTP_USERNAME: ${SMTP_USERNAME:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       CONFERENCE_API_KEY: ${CONFERENCE_API_KEY:-}
-      RECOMMENDATION_MAX_DISTANCE: ${RECOMMENDATION_MAX_DISTANCE:-0.65}
     depends_on:
       db:
         condition: service_healthy

@@ -3,33 +3,29 @@ package br.ufrn.dimap.siglab.repository;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import java.util.List;
-import java.sql.Array;
 
 @Repository
 public class FollowRepository {
     private final JdbcTemplate jdbc;
     public FollowRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
-    public record ResearcherFollow(Long researcherId, List<String> interestAreas) {}
     /** Seguidor com os dados necessários para receber notificações por e-mail. */
-    public record Follower(Long id, String email, String name, String[] interestAreas) {}
-    public void researcher(Long follower, Long followed, String[] areas, float[] embedding) {
-        jdbc.update(connection -> {
-            var statement=connection.prepareStatement("""
-            INSERT INTO researcher_follows(follower_id, followed_id, interest_areas, interest_embedding)
-            VALUES (?, ?, ?, ?::vector) ON CONFLICT(follower_id, followed_id) DO UPDATE
-            SET interest_areas=EXCLUDED.interest_areas, interest_embedding=EXCLUDED.interest_embedding
-            """);
-            statement.setLong(1, follower);
-            statement.setLong(2, followed);
-            if (areas == null) statement.setNull(3, java.sql.Types.ARRAY);
-            else statement.setArray(3, connection.createArrayOf("text", areas));
-            statement.setString(4, embedding == null ? null : VectorRepository.literal(embedding));
-            return statement;
-        });
+    public record Follower(Long id, String email, String name) {}
+    public void researcher(Long follower, Long followed) {
+        jdbc.update("""
+            INSERT INTO researcher_follows(follower_id, followed_id)
+            VALUES (?, ?)
+            ON CONFLICT (follower_id, followed_id) DO NOTHING
+            """, follower, followed);
     }
-    public void group(Long follower, String group) {
-        jdbc.update("INSERT INTO group_follows VALUES (?, ?) ON CONFLICT DO NOTHING", follower, group);
+
+    public void group(Long follower, String groupId) {
+        jdbc.update("""
+            INSERT INTO group_follows(follower_id, group_id)
+            VALUES (?, ?)
+            ON CONFLICT DO NOTHING
+            """, follower, groupId);
     }
+
     public void unfollowResearcher(Long follower, Long followed) {
         jdbc.update("DELETE FROM researcher_follows WHERE follower_id=? AND followed_id=?", follower, followed);
     }
@@ -38,16 +34,6 @@ public class FollowRepository {
     }
     public List<Long> researchers(Long follower) {
         return jdbc.queryForList("SELECT followed_id FROM researcher_follows WHERE follower_id=?", Long.class, follower);
-    }
-    public List<ResearcherFollow> researcherFollows(Long follower) {
-        return jdbc.query("SELECT followed_id, interest_areas FROM researcher_follows WHERE follower_id=? ORDER BY followed_id",
-                (rs, row) -> new ResearcherFollow(rs.getLong("followed_id"), strings(rs.getArray("interest_areas"))), follower);
-    }
-    private List<String> strings(Array value) throws java.sql.SQLException {
-        if (value == null) return List.of();
-        Object raw = value.getArray();
-        if (!(raw instanceof Object[] items)) return List.of();
-        return java.util.Arrays.stream(items).filter(java.util.Objects::nonNull).map(Object::toString).toList();
     }
     public List<String> groups(Long follower) {
         return jdbc.queryForList("SELECT group_id FROM group_follows WHERE follower_id=?", String.class, follower);
@@ -63,21 +49,20 @@ public class FollowRepository {
             SELECT u.id AS follower_id, u.email, u.name
             FROM group_follows f JOIN users u ON u.id=f.follower_id
             WHERE f.group_id=? ORDER BY u.id
-            """, (rs, row) -> new Follower(rs.getLong("follower_id"), rs.getString("email"), rs.getString("name"), new String[0]),
+            """, (rs, row) -> new Follower(rs.getLong("follower_id"), rs.getString("email"), rs.getString("name")),
                 groupId);
     }
     /**
-     * Lista quem segue um pesquisador, com as áreas de interesse escolhidas no seguimento.
+     * Lista quem segue um pesquisador, com os dados de contato do seguidor.
      *
      * @param followedId o identificador do pesquisador seguido
      * @return a lista de seguidores do pesquisador
      */
     public List<Follower> researcherFollowers(Long followedId) {
         return jdbc.query("""
-            SELECT u.id AS follower_id, u.email, u.name, f.interest_areas
+            SELECT u.id AS follower_id, u.email, u.name
             FROM researcher_follows f JOIN users u ON u.id=f.follower_id
             WHERE f.followed_id=? ORDER BY u.id
-            """, (rs, row) -> new Follower(rs.getLong("follower_id"), rs.getString("email"), rs.getString("name"),
-                strings(rs.getArray("interest_areas")).toArray(String[]::new)), followedId);
+            """, (rs, row) -> new Follower(rs.getLong("follower_id"), rs.getString("email"), rs.getString("name")), followedId);
     }
 }

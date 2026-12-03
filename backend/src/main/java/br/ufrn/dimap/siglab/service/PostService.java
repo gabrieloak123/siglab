@@ -22,14 +22,12 @@ public class PostService {
     private final ResearchGroupRepository groups;
     private final UserRepository users;
     private final User_ResearchGroupRepository memberships;
-    private final IndexingQueue indexing;
-    private final PostLikeRepository likes;
     private final ApplicationEventPublisher events;
     public PostService(PostRepository posts, ResearchGroupRepository groups, UserRepository users,
-                       User_ResearchGroupRepository memberships, IndexingQueue indexing, PostLikeRepository likes,
+                       User_ResearchGroupRepository memberships,
                        ApplicationEventPublisher events) {
         this.posts=posts; this.groups=groups; this.users=users; this.memberships=memberships;
-        this.indexing=indexing; this.likes=likes; this.events=events;
+        this.events=events;
     }
     @Transactional(readOnly=true)
     public List<Post> listar(String groupId, String email) {
@@ -51,7 +49,6 @@ public class PostService {
                 .title(request.getTitle().trim()).description(request.getDescription()).content(request.getContent())
                 .tags(request.getTags()).filePath(request.getFilePath()).postType(request.getPostType().toUpperCase())
                 .keywords(terms).createdAt(LocalDateTime.now()).build());
-        indexing.enqueue("POST", saved.getId().toString());
         events.publishEvent(new PostPublishedEvent(saved.getGroupId(), saved.getId(), saved.getPublisherUserId(),
                 saved.getTitle(), saved.getDescription(), saved.getContent(), saved.getTags(), saved.getKeywords()));
         return saved;
@@ -64,18 +61,14 @@ public class PostService {
         post.setTitle(request.getTitle().trim()); post.setDescription(request.getDescription());
         post.setContent(request.getContent()); post.setTags(request.getTags()); post.setFilePath(request.getFilePath());
         post.setPostType(request.getPostType().toUpperCase()); post.setKeywords(terms);
-        Post saved=posts.save(post);
-        indexing.enqueue("POST", saved.getId().toString());
-        return saved;
+        return posts.save(post);
     }
     @Transactional
     public void excluir(String groupId, Long id, String email) {
         checkLeader(groupId,email);
         Post target=post(groupId,id);
-        List<Long> affectedUsers=likes.usersForPost(id);
         posts.delete(target);
         posts.flush();
-        affectedUsers.forEach(likes::refreshVector);
     }
     private String[] terms(String type, String[] supplied) {
         if ("ARTIGO".equalsIgnoreCase(type)) {

@@ -11,7 +11,7 @@ import { AuthModal } from "@/components/modals/AuthModal";
 import { ProfileModal } from "@/components/modals/ProfileModal";
 import { RecentPosts } from "@/components/posts/RecentPosts";
 import { AlertBanner } from "@/components/ui/AlertBanner";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useAuth, type ProfilePayload } from "@/hooks/useAuth";
 import { useFeedback } from "@/hooks/useFeedback";
 import { useResearchGroups } from "@/hooks/useResearchGroups";
@@ -22,16 +22,6 @@ export default function Home() {
   const groups = useResearchGroups(auth.user, feedback);
   const [authOpen, setAuthOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
-  useEffect(() => {
-    if (window.self !== window.top) {
-      window.location.replace("/descobrir-interesses?embedded=1");
-      return;
-    }
-    if (new URLSearchParams(window.location.search).get("descoberta") !== "1") return;
-    window.history.replaceState(null, "", "/");
-    const timer = window.setTimeout(() => setAuthOpen(true), 0);
-    return () => window.clearTimeout(timer);
-  }, []);
   const openAuth = () => { feedback.clear(); setAuthOpen(true); };
   const openProfile = async () => { feedback.clear(); await auth.refreshUser(); setProfileOpen(true); };
   const updateProfile = async (payload: ProfilePayload) => {
@@ -48,12 +38,9 @@ export default function Home() {
     <main className="flex-1 max-w-5xl w-full mx-auto p-6 animate-fade">
       <AlertBanner message={feedback.error} variant="error" />
       <AlertBanner message={feedback.success} variant="success" />
-      {auth.user && auth.pendingDiscovery && <div className="mb-4 rounded border border-amber-300 bg-amber-50 p-4 text-sm">
-        Sua seleção de publicações ainda não foi aplicada. <button className="font-bold underline" onClick={() => void auth.retryDiscovery()}>Tentar novamente</button> ou <a className="font-bold underline" href="/descobrir-interesses">refazer seleção</a>.
-      </div>}
       {auth.user && (auth.user.interest_areas?.length ?? 0) !== 3 &&
         <div className="bg-amber-50 border border-amber-300 rounded p-4 mb-6 text-sm">
-          Complete três áreas de interesse em <button className="font-bold underline" onClick={() => void openProfile()}>Gerenciar Perfil</button> para receber sugestões.
+          Complete três áreas de interesse em <button className="font-bold underline" onClick={() => void openProfile()}>Gerenciar Perfil</button> para receber recomendações de conferências.
         </div>}
       {auth.user
          ? <><Dashboard groups={groups} feedback={feedback} /><SocialPanel /><ConferencePanel /><ConferenceSearch /></>

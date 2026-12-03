@@ -10,16 +10,14 @@ docker compose up --build
 ## Sprint 3: rede e recomendações
 
 Copie `.env-example` para `.env` e configure `SERPAPI_KEY`, `CLOUDFLARE_ACCOUNT_ID`,
-`CLOUDFLARE_API_TOKEN`, `GEMINI_API_KEY` e `GOOGLE_CLIENT_ID`. O cadastro exige
-três áreas distintas e grava vetores de 1024 dimensões do
-[`@cf/baai/bge-m3`](https://developers.cloudflare.com/workers-ai/models/bge-m3/)
-no PostgreSQL com pgvector. Posts do tipo Outros recebem três palavras-chave
-do [`gemini-3.5-flash-lite`](https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite);
-artigos usam as palavras-chave informadas pelo autor. O feed em `/posts` ordena
-por similaridade e depois por data; o painel inicial recomenda os três perfis
-ou grupos mais semelhantes ainda não seguidos. A indexação ocorre em uma fila
-persistida em segundo plano; até seu processamento, novos dados ou alterações
-podem não aparecer nas recomendações.
+`CLOUDFLARE_API_TOKEN` e `GOOGLE_CLIENT_ID`. O cadastro exige três áreas distintas.
+O SIGLab usa essas áreas na recomendação de conferências, com vetores de 1024
+dimensões do [modelo bge-m3](https://developers.cloudflare.com/workers-ai/models/bge-m3/)
+no PostgreSQL com pgvector. A fila de perfis é processada em segundo plano.
+
+O painel recomenda até três pesquisadores e três grupos usando conexões da rede.
+O feed em `/posts` combina seguimentos e curtidas e usa a data para desempatar.
+Seguir um pesquisador inclui suas publicações no feed de seguidos e nos avisos por e-mail.
 
 O botão de entrada com Google usa [Google Identity](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token).
 No primeiro acesso, nome e e-mail são preenchidos pela identidade Google e o usuário
@@ -44,20 +42,7 @@ Se já existir volume PostgreSQL antigo, o `schema.sql` do backend aplica as
 novas tabelas e colunas na inicialização, mas a imagem do serviço de banco deve
 ser atualizada para `pgvector/pgvector:pg16` para disponibilizar a extensão.
 Usuários antigos devem completar três áreas no perfil para receber
-recomendações.
-
-### Descoberta de interesses por publicações
-
-Na janela de login ou cadastro, **Descobrir minhas áreas de interesse** abre
-uma lista paginada de publicações. Escolha até 30 posts indexados: suas
-palavras-chave sugerem até três áreas editáveis e, após a autenticação, a média
-normalizada dos vetores dos posts é salva separadamente do vetor das áreas
-declaradas. A busca combina os dois perfis com o mesmo peso quando ambos existem.
-As sugestões por palavras-chave são uma heurística, não uma conversão do vetor
-em texto; se faltarem áreas, complete-as manualmente. A seleção fica na aba do
-navegador até a aplicação à conta, e pode ser refeita. Posts ainda sem vetor não
-podem ser selecionados; aguarde a indexação. Se a aplicação falhar, uma opção
-de nova tentativa aparece após o login.
+recomendações de conferências.
 
 To reset
 ```bash
@@ -76,19 +61,14 @@ docker compose exec -T db psql -v ON_ERROR_STOP=1 -U siglab -d siglab < db-init/
 ```
 
 Todos os usuários de demonstração usam a senha `teste123`. O script também cria
-seguimentos, mas não fabrica vetores. O processo periódico identifica registros
-sem vetor e gera os embeddings pela Cloudflare com o mesmo modelo dos cadastros.
-A primeira indexação consome cota da API, mas mantém todos os registros no mesmo
-espaço semântico. Artigos são indexados pelas palavras-chave junto do resumo (ou
-conteúdo, quando não há resumo). O feed de entidades seguidas usa o limite de
-distância configurável `RECOMMENDATION_MAX_DISTANCE` (padrão `0.65`).
+seguimentos que alimentam a recomendação social. A fila identifica os perfis
+sem vetor e gera os embeddings usados pelas conferências.
 
-Falhas na indexação são repetidas com espera progressiva até cinco tentativas e
-registradas nos logs do backend. Depois de corrigir as credenciais ou a causa da
-falha, trabalhos em estado `ERROR` podem ser reenfileirados com:
+Falhas na indexação de perfis são repetidas com espera progressiva até cinco
+tentativas. Após corrigir a causa, reenfileire os trabalhos de perfil:
 
 ```bash
-docker compose exec -T db psql -U siglab -d siglab -c "UPDATE indexing_jobs SET status='PENDING', attempts=0, available_at=now(), lease_until=NULL WHERE status='ERROR';"
+docker compose exec -T db psql -U siglab -d siglab -c "UPDATE indexing_jobs SET status='PENDING', attempts=0, available_at=now(), lease_until=NULL WHERE entity_type='USER' AND status='ERROR';"
 ```
 
 Os limites de conexão e leitura dos clientes HTTP externos podem ser configurados
