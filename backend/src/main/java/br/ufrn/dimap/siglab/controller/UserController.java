@@ -1,13 +1,15 @@
 package br.ufrn.dimap.siglab.controller;
 
-import br.ufrn.dimap.siglab.exception.ResourceNotFoundException;
-import br.ufrn.dimap.siglab.exception.AccessDeniedException;
-import br.ufrn.dimap.siglab.model.User;
-import br.ufrn.dimap.siglab.service.UserService;
-import br.ufrn.dimap.siglab.service.SessionUser;
-import br.ufrn.dimap.siglab.service.AuthService;
 import br.ufrn.dimap.siglab.dto.RegistrationRequest;
 import br.ufrn.dimap.siglab.dto.UpdateUserRequest;
+import br.ufrn.dimap.siglab.exception.AccessDeniedException;
+import br.ufrn.dimap.siglab.exception.ResourceNotFoundException;
+import br.ufrn.dimap.siglab.model.User;
+import br.ufrn.dimap.siglab.research.ResearchUserResponse;
+import br.ufrn.dimap.siglab.research.ResearchUserViewAssembler;
+import br.ufrn.dimap.siglab.service.AuthService;
+import br.ufrn.dimap.siglab.service.SessionUser;
+import br.ufrn.dimap.siglab.service.UserService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -16,10 +18,6 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
-/**
- * Controller REST responsável pelos endpoints de gerenciamento de Usuários.
- *
- */
 @RestController
 @RequestMapping("/api/users")
 @CrossOrigin(origins = "*")
@@ -28,38 +26,41 @@ public class UserController {
     private final UserService userService;
     private final SessionUser sessionUser;
     private final AuthService authService;
+    private final ResearchUserViewAssembler researchUsers;
 
-    public UserController(UserService userService, SessionUser sessionUser, AuthService authService) {
+    public UserController(UserService userService, SessionUser sessionUser, AuthService authService,
+                          ResearchUserViewAssembler researchUsers) {
         this.userService = userService;
         this.sessionUser = sessionUser;
         this.authService = authService;
+        this.researchUsers = researchUsers;
     }
 
     @GetMapping
-    public ResponseEntity<List<User>> getAllUsers() {
-        List<User> users = userService.findAll();
-        return ResponseEntity.ok(users);
+    public ResponseEntity<List<ResearchUserResponse>> getAllUsers() {
+        return ResponseEntity.ok(userService.findAll().stream().map(researchUsers::toResponse).toList());
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<User> getUserById(@PathVariable Long id) {
+    public ResponseEntity<ResearchUserResponse> getUserById(@PathVariable Long id) {
         return userService.findById(id)
+                .map(researchUsers::toResponse)
                 .map(ResponseEntity::ok)
                 .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado com o ID: " + id));
     }
 
     @PostMapping
-    public ResponseEntity<User> createUser(@Valid @RequestBody User user) {
-        User createdUser = authService.register(new RegistrationRequest(
-                user.getName(), user.getEmail(), user.getPassword(), user.getAuthorId(), user.getInterest_areas()));
-        return ResponseEntity.status(HttpStatus.CREATED).body(createdUser);
+    public ResponseEntity<ResearchUserResponse> createUser(@Valid @RequestBody RegistrationRequest request) {
+        User createdUser = authService.register(request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(researchUsers.toResponse(createdUser));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<User> updateUser(@PathVariable Long id, @Valid @RequestBody UpdateUserRequest userDetails, HttpServletRequest request) {
-        if (!sessionUser.require(request).getId().equals(id)) throw new AccessDeniedException("Só é possível editar o próprio perfil.");
+    public ResponseEntity<ResearchUserResponse> updateUser(@PathVariable Long id, @Valid @RequestBody UpdateUserRequest userDetails, HttpServletRequest request) {
+        if (!sessionUser.require(request).getId().equals(id))
+            throw new AccessDeniedException("Só é possível editar o próprio perfil.");
         User updatedUser = userService.update(id, userDetails);
-        return ResponseEntity.ok(updatedUser);
+        return ResponseEntity.ok(researchUsers.toResponse(updatedUser));
     }
 
     @DeleteMapping("/{id}")
@@ -67,7 +68,8 @@ public class UserController {
             @PathVariable Long id,
             HttpServletRequest request,
             @RequestParam(value = "password", required = false) String password) {
-        if (!sessionUser.require(request).getId().equals(id)) throw new AccessDeniedException("Só é possível excluir a própria conta.");
+        if (!sessionUser.require(request).getId().equals(id))
+            throw new AccessDeniedException("Só é possível excluir a própria conta.");
         userService.deleteById(id, password);
         return ResponseEntity.noContent().build();
     }

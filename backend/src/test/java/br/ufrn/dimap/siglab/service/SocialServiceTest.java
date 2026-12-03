@@ -2,6 +2,8 @@ package br.ufrn.dimap.siglab.service;
 
 import br.ufrn.dimap.siglab.repository.*;
 import br.ufrn.dimap.siglab.integration.EmbeddingProvider;
+import br.ufrn.dimap.siglab.framework.profile.ProfileSnapshot;
+import br.ufrn.dimap.siglab.research.ResearchProfileDefinition;
 import br.ufrn.dimap.siglab.model.User;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -19,6 +21,7 @@ class SocialServiceTest {
     @Mock FollowRepository follows;
     @Mock PostLikeRepository likes;
     @Mock EmbeddingProvider embeddings;
+    @Mock ResearchProfileDefinition research;
     @Test void refusesSelfFollowWithoutWriting() {
         SocialService service = service();
         assertThrows(IllegalArgumentException.class, () -> service.followResearcher(1L,1L,null));
@@ -26,21 +29,24 @@ class SocialServiceTest {
     }
     @Test void followingExistingResearcherIsIdempotentInRepository() {
         SocialService service = service();
-        when(users.findById(2L)).thenReturn(java.util.Optional.of(User.builder().id(2L).interest_areas(new String[]{"IA", "Saúde", "Robótica"}).build()));
+        when(users.findById(2L)).thenReturn(java.util.Optional.of(User.builder().id(2L).build()));
+        when(research.read(2L)).thenReturn(java.util.Optional.of(new ProfileSnapshot(2L, java.util.Map.of("interest_areas", new String[]{"IA", "Saúde", "Robótica"}))));
         service.followResearcher(1L,2L, null);
         verify(follows).researcher(1L,2L,null,null);
     }
     @Test void followsOnlyAValidatedResearchArea() {
         SocialService service = service();
         var vector=new float[1024];
-        when(users.findById(2L)).thenReturn(java.util.Optional.of(User.builder().id(2L).interest_areas(new String[]{"IA na Medicina", "Medicina", "Robótica"}).build()));
+        when(users.findById(2L)).thenReturn(java.util.Optional.of(User.builder().id(2L).build()));
+        when(research.read(2L)).thenReturn(java.util.Optional.of(new ProfileSnapshot(2L, java.util.Map.of("interest_areas", new String[]{"IA na Medicina", "Medicina", "Robótica"}))));
         when(embeddings.embed("IA na Medicina")).thenReturn(vector);
         service.followResearcher(1L, 2L, new String[]{"ia na medicina"});
         verify(follows).researcher(eq(1L), eq(2L), argThat(value -> java.util.Arrays.equals(value, new String[]{"IA na Medicina"})), same(vector));
     }
     @Test void refusesAreaThatDoesNotBelongToResearcher() {
         SocialService service = service();
-        when(users.findById(2L)).thenReturn(java.util.Optional.of(User.builder().id(2L).interest_areas(new String[]{"Medicina"}).build()));
+        when(users.findById(2L)).thenReturn(java.util.Optional.of(User.builder().id(2L).build()));
+        when(research.read(2L)).thenReturn(java.util.Optional.of(new ProfileSnapshot(2L, java.util.Map.of("interest_areas", new String[]{"Medicina"}))));
         assertThrows(IllegalArgumentException.class, () -> service.followResearcher(1L, 2L, new String[]{"IA"}));
         verifyNoInteractions(embeddings, follows);
     }
@@ -64,5 +70,5 @@ class SocialServiceTest {
         verify(likes).like(1L, 7L);
         verify(likes).refreshVector(1L);
     }
-    private SocialService service() { return new SocialService(users, groups, posts, vectors, follows, likes, embeddings, 0.65); }
+    private SocialService service() { return new SocialService(users, groups, posts, vectors, follows, likes, embeddings, research, 0.65); }
 }

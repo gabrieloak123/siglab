@@ -1,9 +1,8 @@
 package br.ufrn.dimap.siglab.service;
 
+import br.ufrn.dimap.siglab.exception.InvalidInterestAreasException;
 import br.ufrn.dimap.siglab.integration.EmbeddingClient;
 import br.ufrn.dimap.siglab.integration.ScholarClient;
-import br.ufrn.dimap.siglab.exception.InvalidInterestAreasException;
-import br.ufrn.dimap.siglab.model.User;
 import br.ufrn.dimap.siglab.model.Post;
 import br.ufrn.dimap.siglab.repository.VectorRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,9 +30,8 @@ class InterestServiceTest {
 
     @Test void indexesJoinedAreasWithCloudflareVector() {
         float[] vector = new float[1024];
-        User user = User.builder().id(7L).interest_areas(new String[]{"IA", "Robótica", "Visão"}).build();
         when(embeddings.embed("IA, Robótica, Visão")).thenReturn(vector);
-        service.index(user);
+        service.index(7L, new String[]{"IA", "Robótica", "Visão"});
         verify(vectors).user(7L, vector);
     }
 

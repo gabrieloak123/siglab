@@ -1,69 +1,38 @@
 package br.ufrn.dimap.siglab.service;
 
+import br.ufrn.dimap.siglab.dto.ConferenceSuggestionDTO;
+import br.ufrn.dimap.siglab.exception.AuthenticationRequiredException;
+import br.ufrn.dimap.siglab.exception.InvalidConferenceSearchException;
 import br.ufrn.dimap.siglab.integration.ConferenceClient;
 import br.ufrn.dimap.siglab.integration.ConferenceClient.Venue;
 import br.ufrn.dimap.siglab.integration.EmbeddingClient;
-import br.ufrn.dimap.siglab.dto.ConferenceSuggestionDTO;
-import br.ufrn.dimap.siglab.exception.InvalidConferenceSearchException;
-import br.ufrn.dimap.siglab.exception.AuthenticationRequiredException;
 import br.ufrn.dimap.siglab.model.User;
 import br.ufrn.dimap.siglab.repository.ConferenceRepository;
 import br.ufrn.dimap.siglab.repository.ConferenceRepository.StoredVenue;
 import br.ufrn.dimap.siglab.repository.UserRepository;
+import br.ufrn.dimap.siglab.research.ResearchProfileDefinition;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+
 import java.text.Normalizer;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Recomendação de conferências futuras com base nas três áreas de interesse do perfil.
- * <p>
- * O processo espelha "Pesquisadores sugeridos" / "Grupos sugeridos":
- * </p>
- * <ol>
- *   <li>Cada área de interesse é mapeada para um dos 21 slugs de {@code field} da
- *       Conference Partner API (correspondência por texto, sem diferenciar acentos,
- *       com sinônimos em português e inglês); áreas sem correspondência caem no
- *       parâmetro {@code query} da própria API.</li>
- *   <li>Os resultados (sempre com {@code conference_date >= hoje}, para nunca
- *       recomendar eventos passados) entram no cache local com embedding bge-m3,
- *       no mesmo espaço vetorial dos perfis — atualização a cada 24h por chave,
- *       no máximo uma requisição à API por chave por dia.</li>
- *   <li>A ordenação é busca por similaridade real: {@code embedding <=> embedding_do_usuário}
- *       no pgvector, o mesmo operador de cosseno das demais sugestões.</li>
- * </ol>
- *
- */
 @Service
 public class ConferenceService {
 
     private static final Logger log = LoggerFactory.getLogger(ConferenceService.class);
-
-    /** Idade máxima do cache por campo antes de consultar a API novamente. */
     static final Duration CACHE_TTL = Duration.ofHours(24);
-    /** Quantidade de conferências sugeridas (a mesma ordem de grandeza das outras sugestões). */
     static final int LIMIT = 6;
-
-    /** Máximo de páginas varridas por busca (100 por página). */
     static final int SEARCH_MAX_PAGES = 5;
-    /** Máximo de conferências devolvidas pela busca. */
     static final int SEARCH_LIMIT = 60;
-    /** Intervalo máximo aceito entre as datas da busca. */
     static final long SEARCH_MAX_DAYS = 365L * 5;
-    /** Cache curto em memória para não repetir buscas idênticas (protege a cota diária). */
     static final Duration SEARCH_CACHE_TTL = Duration.ofMinutes(30);
     static final int SEARCH_CACHE_MAX = 200;
 
@@ -71,60 +40,35 @@ public class ConferenceService {
     private record SearchHit(List<ConferenceSuggestionDTO> items, Instant at) {}
 
     private final Map<SearchKey, SearchHit> searchCache = new ConcurrentHashMap<>();
-
-    /**
-     * As 21 áreas da API na ordem em que são avaliadas — a ordem importa em casos
-     * ambíguos (ex.: "redes neurais" deve virar {@code ai}, não {@code network}).
-     * Sinônimos já entram normalizados (minúsculas, sem acentos).
-     */
     private static final Map<String, List<String>> FIELD_ALIASES = buildAliases();
 
     private final UserRepository users;
     private final ConferenceClient client;
     private final ConferenceRepository conferences;
     private final EmbeddingClient embeddings;
+    private final ResearchProfileDefinition research;
 
     public ConferenceService(UserRepository users, ConferenceClient client, ConferenceRepository conferences,
-                             EmbeddingClient embeddings) {
+                             EmbeddingClient embeddings, ResearchProfileDefinition research) {
         this.users = users;
         this.client = client;
         this.conferences = conferences;
         this.embeddings = embeddings;
+        this.research = research;
     }
 
-    /**
-     * Retorna até {@link #LIMIT} conferências futuras próximas dos interesses do usuário.
-     *
-     * @param userId id do usuário autenticado
-     * @throws SecurityException se o usuário não existir (sessão inválida)
-     * @throws br.ufrn.dimap.siglab.exception.ExternalServiceException se a Conference Partner
-     *         ou a Cloudflare falharem (respondido como HTTP 503)
-     */
     public List<ConferenceSuggestionDTO> recommend(Long userId) {
         User user = users.findById(userId)
                 .orElseThrow(() -> new AuthenticationRequiredException("Entre para continuar."));
-        List<String> keys = keys(user.getInterest_areas());
+        String[] areas = (String[]) research.read(userId)
+                .map(p -> p.attributes().get("interest_areas")).orElse(new String[0]);
+        List<String> keys = keys(areas);
         if (keys.isEmpty()) return List.of();
         ensureFresh(keys);
         boolean similar = conferences.hasUserVector(userId);
         return conferences.ranked(userId, keys, LIMIT, similar);
     }
 
-    /**
-     * Busca conferências por área e período, com filtro opcional de país.
-     * <p>
-     * A Conference Partner não possui filtro por país, então até {@link #SEARCH_MAX_PAGES}
-     * páginas são varridas e o país é aplicado sobre a localização. Resultados idênticos
-     * ficam em cache por {@link #SEARCH_CACHE_TTL} para preservar a cota diária da API.
-     * </p>
-     *
-     * @param field   um dos 21 slugs de {@code field}
-     * @param start   data inicial do período (obrigatória)
-     * @param end     data final do período (obrigatória, não anterior à inicial)
-     * @param country país opcional (nome ou sinônimo de {@link ConferenceCountries})
-     * @return as conferências encontradas, ordenadas pela data do evento
-     * @throws IllegalArgumentException se algum filtro for inválido (respondido como HTTP 400)
-     */
     public List<ConferenceSuggestionDTO> search(String field, LocalDate start, LocalDate end, String country) {
         validateSearch(field, start, end, country);
         String selectedCountry = country == null || country.isBlank() ? null : country.trim();
@@ -166,19 +110,13 @@ public class ConferenceService {
 
     private static ConferenceSuggestionDTO toDto(Venue venue) {
         return ConferenceSuggestionDTO.builder()
-                .id(venue.id())
-                .shortName(venue.shortName())
-                .fullName(venue.fullName())
-                .conferenceDate(venue.conferenceDate())
-                .submissionDate(venue.submissionDate())
-                .location(venue.location())
-                .ccfRank(venue.ccfRank())
-                .cpIndexScore(venue.cpIndexScore())
-                .detailPage(venue.detailPage())
+                .id(venue.id()).shortName(venue.shortName()).fullName(venue.fullName())
+                .conferenceDate(venue.conferenceDate()).submissionDate(venue.submissionDate())
+                .location(venue.location()).ccfRank(venue.ccfRank())
+                .cpIndexScore(venue.cpIndexScore()).detailPage(venue.detailPage())
                 .build();
     }
 
-    /** Mapeia as áreas de interesse para as chaves de consulta (slugs ou {@code q:<área>}). */
     static List<String> keys(String[] areas) {
         if (areas == null) return List.of();
         LinkedHashSet<String> keys = new LinkedHashSet<>();
@@ -192,7 +130,6 @@ public class ConferenceService {
         return List.copyOf(keys);
     }
 
-    /** Atualiza (no máximo uma vez por dia) cada chave ainda não cacheada ou vencida. */
     void ensureFresh(List<String> keys) {
         LocalDateTime staleBefore = LocalDateTime.now().minus(CACHE_TTL);
         for (String key : keys) {
@@ -202,7 +139,6 @@ public class ConferenceService {
         }
     }
 
-    /** Busca, embeda e grava o snapshot de uma chave. O marcador de frescor só é gravado no fim. */
     void refresh(String key) {
         boolean byQuery = key.startsWith("q:");
         List<Venue> venues = client.search(byQuery ? null : key, byQuery ? key.substring(2) : null, LocalDate.now());
@@ -220,7 +156,6 @@ public class ConferenceService {
         log.info("Cache de conferências atualizado para '{}': {} conferências.", key, snapshot.size());
     }
 
-    /** Encontra o slug de field correspondente à área normalizada, ou {@code null}. */
     static String matchField(String normalizedArea) {
         for (var entry : FIELD_ALIASES.entrySet())
             for (String alias : entry.getValue())

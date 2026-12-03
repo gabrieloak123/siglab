@@ -1,71 +1,70 @@
 -- =====================================================================
--- DADOS DE DEMONSTRACAO
+-- DADOS DE DEMONSTRACAO (estado-alvo estrutural)
 --
--- Este arquivo roda automaticamente na criacao do banco (a pasta db-init
--- e montada em /docker-entrypoint-initdb.d), depois do init.sql.
---
--- Conteudo: 20 usuarios, 5 grupos de pesquisa, 10 artigos e os seguimentos
--- entre eles. Senha de TODOS os usuarios: teste123
--- (hash bcrypt $2y$10$..., compativel com BCryptPasswordEncoder do Spring)
---
--- Para recriar os dados de demonstracao em um banco que ja esta em uso:
---   docker compose exec -T db psql -v ON_ERROR_STOP=1 -U siglab -d siglab \
---       < db-init/mock1.sql
+-- Roda na criação do banco (db-init), após init.sql.
+-- Senha de TODOS os usuarios: teste123
 -- =====================================================================
 
 BEGIN;
 
--- ---------------------------------------------------------------------
--- Limpa os dados existentes. As tabelas sao montadas dinamicamente para
--- que o script funcione tanto na criacao do banco (quando parte do schema
--- ainda nao existe) quanto sobre um banco ja em uso.
--- ---------------------------------------------------------------------
-DO $$
-DECLARE
-    alvo TEXT;
-BEGIN
-    SELECT string_agg(format('%I.%I', schemaname, tablename), ', ')
-      INTO alvo
-      FROM pg_tables
-     WHERE schemaname = current_schema()
-       AND tablename IN ('indexing_jobs','post_vectors','user_vectors','group_vectors',
-                         'researcher_follows','group_follows','posts','kanban_tasks',
-                         'kanban_columns','group_invites','user_research_group',
-                         'research_group','users');
-    IF alvo IS NOT NULL THEN
-        EXECUTE 'TRUNCATE TABLE ' || alvo || ' RESTART IDENTITY CASCADE';
-    END IF;
-END $$;
+-- Limpa dados existentes (ordem segura para FKs do estado-alvo).
+TRUNCATE TABLE
+    indexing_jobs,
+    conference_vectors, conference_field_refresh, conferences,
+    post_vectors, user_vectors, group_vectors, user_discovery_vectors, user_like_vectors,
+    researcher_follows, group_follows, post_likes,
+    posts, kanban_tasks, kanban_columns, group_invites,
+    user_research_group, researcher_profile,
+    research_group, users
+RESTART IDENTITY CASCADE;
 
--- ---------------------------------------------------------------------
--- 1. users
--- Os ids sao gerados pela sequence, de 1 a 20, na ordem de insercao.
--- ---------------------------------------------------------------------
-INSERT INTO users (name, email, password, interest_areas, verification_level) VALUES
-('Ana Inteligência', 'ana.teste@siglab.local', '$2y$10$D7DB0PrPd.LlyFBkm.u1WO0MgnXyv6CNdDK2TWELResi4C4pTz/ka', ARRAY['Inteligência Artificial','Aprendizado de Máquina','Visão Computacional'], 'NAO_VERIFICADO'),
-('Bruno Robótica', 'bruno.teste@siglab.local', '$2y$10$D7DB0PrPd.LlyFBkm.u1WO0MgnXyv6CNdDK2TWELResi4C4pTz/ka', ARRAY['Robótica','Inteligência Artificial','Sistemas Autônomos'], 'NAO_VERIFICADO'),
-('Carla Dados', 'carla.teste@siglab.local', '$2y$10$D7DB0PrPd.LlyFBkm.u1WO0MgnXyv6CNdDK2TWELResi4C4pTz/ka', ARRAY['Ciência de Dados','Aprendizado de Máquina','Mineração de Dados'], 'NAO_VERIFICADO'),
-('Diego Visão', 'diego.teste@siglab.local', '$2y$10$D7DB0PrPd.LlyFBkm.u1WO0MgnXyv6CNdDK2TWELResi4C4pTz/ka', ARRAY['Visão Computacional','Processamento de Imagens','Inteligência Artificial'], 'NAO_VERIFICADO'),
-('Elisa Saúde', 'elisa.teste@siglab.local', '$2y$10$D7DB0PrPd.LlyFBkm.u1WO0MgnXyv6CNdDK2TWELResi4C4pTz/ka', ARRAY['Informática em Saúde','Bioinformática','Diagnóstico Assistido'], 'NAO_VERIFICADO'),
-('Felipe Bio', 'felipe.teste@siglab.local', '$2y$10$D7DB0PrPd.LlyFBkm.u1WO0MgnXyv6CNdDK2TWELResi4C4pTz/ka', ARRAY['Bioinformática','Genômica','Saúde Digital'], 'NAO_VERIFICADO'),
-('Gabriela Médica', 'gabriela.teste@siglab.local', '$2y$10$D7DB0PrPd.LlyFBkm.u1WO0MgnXyv6CNdDK2TWELResi4C4pTz/ka', ARRAY['Imagens Médicas','Diagnóstico Assistido','Saúde Digital'], 'NAO_VERIFICADO'),
-('Henrique Clínico', 'henrique.teste@siglab.local', '$2y$10$D7DB0PrPd.LlyFBkm.u1WO0MgnXyv6CNdDK2TWELResi4C4pTz/ka', ARRAY['Dados Clínicos','Informática em Saúde','Epidemiologia'], 'NAO_VERIFICADO'),
-('Isabela Ambiente', 'isabela.teste@siglab.local', '$2y$10$D7DB0PrPd.LlyFBkm.u1WO0MgnXyv6CNdDK2TWELResi4C4pTz/ka', ARRAY['Mudanças Climáticas','Sensoriamento Remoto','Sustentabilidade'], 'NAO_VERIFICADO'),
-('João Energia', 'joao.teste@siglab.local', '$2y$10$D7DB0PrPd.LlyFBkm.u1WO0MgnXyv6CNdDK2TWELResi4C4pTz/ka', ARRAY['Energia Renovável','Sustentabilidade','Otimização'], 'NAO_VERIFICADO'),
-('Karen Clima', 'karen.teste@siglab.local', '$2y$10$D7DB0PrPd.LlyFBkm.u1WO0MgnXyv6CNdDK2TWELResi4C4pTz/ka', ARRAY['Climatologia','Modelagem Ambiental','Mudanças Climáticas'], 'NAO_VERIFICADO'),
-('Lucas Oceano', 'lucas.teste@siglab.local', '$2y$10$D7DB0PrPd.LlyFBkm.u1WO0MgnXyv6CNdDK2TWELResi4C4pTz/ka', ARRAY['Oceanografia','Conservação','Sensoriamento Remoto'], 'NAO_VERIFICADO'),
-('Marina Educação', 'marina.teste@siglab.local', '$2y$10$D7DB0PrPd.LlyFBkm.u1WO0MgnXyv6CNdDK2TWELResi4C4pTz/ka', ARRAY['Tecnologia Educacional','Aprendizagem','Educação a Distância'], 'NAO_VERIFICADO'),
-('Nicolas Ensino', 'nicolas.teste@siglab.local', '$2y$10$D7DB0PrPd.LlyFBkm.u1WO0MgnXyv6CNdDK2TWELResi4C4pTz/ka', ARRAY['Metodologias Ativas','Formação Docente','Avaliação'], 'NAO_VERIFICADO'),
-('Olívia Inclusão', 'olivia.teste@siglab.local', '$2y$10$D7DB0PrPd.LlyFBkm.u1WO0MgnXyv6CNdDK2TWELResi4C4pTz/ka', ARRAY['Educação Inclusiva','Acessibilidade','Tecnologia Assistiva'], 'NAO_VERIFICADO'),
-('Paulo Jogos', 'paulo.teste@siglab.local', '$2y$10$D7DB0PrPd.LlyFBkm.u1WO0MgnXyv6CNdDK2TWELResi4C4pTz/ka', ARRAY['Jogos Educacionais','Gamificação','Aprendizagem'], 'NAO_VERIFICADO'),
-('Renata Redes', 'renata.teste@siglab.local', '$2y$10$D7DB0PrPd.LlyFBkm.u1WO0MgnXyv6CNdDK2TWELResi4C4pTz/ka', ARRAY['Redes de Computadores','Segurança','Sistemas Distribuídos'], 'NAO_VERIFICADO'),
-('Sérgio Segurança', 'sergio.teste@siglab.local', '$2y$10$D7DB0PrPd.LlyFBkm.u1WO0MgnXyv6CNdDK2TWELResi4C4pTz/ka', ARRAY['Cibersegurança','Criptografia','Privacidade'], 'NAO_VERIFICADO'),
-('Talita Nuvem', 'talita.teste@siglab.local', '$2y$10$D7DB0PrPd.LlyFBkm.u1WO0MgnXyv6CNdDK2TWELResi4C4pTz/ka', ARRAY['Computação em Nuvem','Sistemas Distribuídos','DevOps'], 'NAO_VERIFICADO'),
-('Vitor IoT', 'vitor.teste@siglab.local', '$2y$10$D7DB0PrPd.LlyFBkm.u1WO0MgnXyv6CNdDK2TWELResi4C4pTz/ka', ARRAY['Internet das Coisas','Redes de Sensores','Sistemas Embarcados'], 'NAO_VERIFICADO');
+-- 1. users (conta genérica)
+INSERT INTO users (name, email, password, verification_level) VALUES
+('Ana Inteligência', 'ana.teste@siglab.local', '$2y$10$D7DB0PrPd.LlyFBkm.u1WO0MgnXyv6CNdDK2TWELResi4C4pTz/ka', 'NAO_VERIFICADO'),
+('Bruno Robótica', 'bruno.teste@siglab.local', '$2y$10$D7DB0PrPd.LlyFBkm.u1WO0MgnXyv6CNdDK2TWELResi4C4pTz/ka', 'NAO_VERIFICADO'),
+('Carla Dados', 'carla.teste@siglab.local', '$2y$10$D7DB0PrPd.LlyFBkm.u1WO0MgnXyv6CNdDK2TWELResi4C4pTz/ka', 'NAO_VERIFICADO'),
+('Diego Visão', 'diego.teste@siglab.local', '$2y$10$D7DB0PrPd.LlyFBkm.u1WO0MgnXyv6CNdDK2TWELResi4C4pTz/ka', 'NAO_VERIFICADO'),
+('Elisa Saúde', 'elisa.teste@siglab.local', '$2y$10$D7DB0PrPd.LlyFBkm.u1WO0MgnXyv6CNdDK2TWELResi4C4pTz/ka', 'NAO_VERIFICADO'),
+('Felipe Bio', 'felipe.teste@siglab.local', '$2y$10$D7DB0PrPd.LlyFBkm.u1WO0MgnXyv6CNdDK2TWELResi4C4pTz/ka', 'NAO_VERIFICADO'),
+('Gabriela Médica', 'gabriela.teste@siglab.local', '$2y$10$D7DB0PrPd.LlyFBkm.u1WO0MgnXyv6CNdDK2TWELResi4C4pTz/ka', 'NAO_VERIFICADO'),
+('Henrique Clínico', 'henrique.teste@siglab.local', '$2y$10$D7DB0PrPd.LlyFBkm.u1WO0MgnXyv6CNdDK2TWELResi4C4pTz/ka', 'NAO_VERIFICADO'),
+('Isabela Ambiente', 'isabela.teste@siglab.local', '$2y$10$D7DB0PrPd.LlyFBkm.u1WO0MgnXyv6CNdDK2TWELResi4C4pTz/ka', 'NAO_VERIFICADO'),
+('João Energia', 'joao.teste@siglab.local', '$2y$10$D7DB0PrPd.LlyFBkm.u1WO0MgnXyv6CNdDK2TWELResi4C4pTz/ka', 'NAO_VERIFICADO'),
+('Karen Clima', 'karen.teste@siglab.local', '$2y$10$D7DB0PrPd.LlyFBkm.u1WO0MgnXyv6CNdDK2TWELResi4C4pTz/ka', 'NAO_VERIFICADO'),
+('Lucas Oceano', 'lucas.teste@siglab.local', '$2y$10$D7DB0PrPd.LlyFBkm.u1WO0MgnXyv6CNdDK2TWELResi4C4pTz/ka', 'NAO_VERIFICADO'),
+('Marina Educação', 'marina.teste@siglab.local', '$2y$10$D7DB0PrPd.LlyFBkm.u1WO0MgnXyv6CNdDK2TWELResi4C4pTz/ka', 'NAO_VERIFICADO'),
+('Nicolas Ensino', 'nicolas.teste@siglab.local', '$2y$10$D7DB0PrPd.LlyFBkm.u1WO0MgnXyv6CNdDK2TWELResi4C4pTz/ka', 'NAO_VERIFICADO'),
+('Olívia Inclusão', 'olivia.teste@siglab.local', '$2y$10$D7DB0PrPd.LlyFBkm.u1WO0MgnXyv6CNdDK2TWELResi4C4pTz/ka', 'NAO_VERIFICADO'),
+('Paulo Jogos', 'paulo.teste@siglab.local', '$2y$10$D7DB0PrPd.LlyFBkm.u1WO0MgnXyv6CNdDK2TWELResi4C4pTz/ka', 'NAO_VERIFICADO'),
+('Renata Redes', 'renata.teste@siglab.local', '$2y$10$D7DB0PrPd.LlyFBkm.u1WO0MgnXyv6CNdDK2TWELResi4C4pTz/ka', 'NAO_VERIFICADO'),
+('Sérgio Segurança', 'sergio.teste@siglab.local', '$2y$10$D7DB0PrPd.LlyFBkm.u1WO0MgnXyv6CNdDK2TWELResi4C4pTz/ka', 'NAO_VERIFICADO'),
+('Talita Nuvem', 'talita.teste@siglab.local', '$2y$10$D7DB0PrPd.LlyFBkm.u1WO0MgnXyv6CNdDK2TWELResi4C4pTz/ka', 'NAO_VERIFICADO'),
+('Vitor IoT', 'vitor.teste@siglab.local', '$2y$10$D7DB0PrPd.LlyFBkm.u1WO0MgnXyv6CNdDK2TWELResi4C4pTz/ka', 'NAO_VERIFICADO');
 
--- ---------------------------------------------------------------------
--- 2. research_group
--- ---------------------------------------------------------------------
+-- 2. researcher_profile (extensão de pesquisa)
+INSERT INTO researcher_profile (user_id, interest_areas, author_id, orcid) VALUES
+(1, ARRAY['Inteligência Artificial','Aprendizado de Máquina','Visão Computacional'], NULL, NULL),
+(2, ARRAY['Robótica','Inteligência Artificial','Sistemas Autônomos'], NULL, NULL),
+(3, ARRAY['Ciência de Dados','Aprendizado de Máquina','Mineração de Dados'], NULL, NULL),
+(4, ARRAY['Visão Computacional','Processamento de Imagens','Inteligência Artificial'], NULL, NULL),
+(5, ARRAY['Informática em Saúde','Bioinformática','Diagnóstico Assistido'], NULL, NULL),
+(6, ARRAY['Bioinformática','Genômica','Saúde Digital'], NULL, NULL),
+(7, ARRAY['Imagens Médicas','Diagnóstico Assistido','Saúde Digital'], NULL, NULL),
+(8, ARRAY['Dados Clínicos','Informática em Saúde','Epidemiologia'], NULL, NULL),
+(9, ARRAY['Mudanças Climáticas','Sensoriamento Remoto','Sustentabilidade'], NULL, NULL),
+(10, ARRAY['Energia Renovável','Sustentabilidade','Otimização'], NULL, NULL),
+(11, ARRAY['Climatologia','Modelagem Ambiental','Mudanças Climáticas'], NULL, NULL),
+(12, ARRAY['Oceanografia','Conservação','Sensoriamento Remoto'], NULL, NULL),
+(13, ARRAY['Tecnologia Educacional','Aprendizagem','Educação a Distância'], NULL, NULL),
+(14, ARRAY['Metodologias Ativas','Formação Docente','Avaliação'], NULL, NULL),
+(15, ARRAY['Educação Inclusiva','Acessibilidade','Tecnologia Assistiva'], NULL, NULL),
+(16, ARRAY['Jogos Educacionais','Gamificação','Aprendizagem'], NULL, NULL),
+(17, ARRAY['Redes de Computadores','Segurança','Sistemas Distribuídos'], NULL, NULL),
+(18, ARRAY['Cibersegurança','Criptografia','Privacidade'], NULL, NULL),
+(19, ARRAY['Computação em Nuvem','Sistemas Distribuídos','DevOps'], NULL, NULL),
+(20, ARRAY['Internet das Coisas','Redes de Sensores','Sistemas Embarcados'], NULL, NULL);
+
+-- 3. research_group
 INSERT INTO research_group (group_id, name, research_fields) VALUES
 ('lab-ia', 'Laboratório de Inteligência Artificial', ARRAY['Inteligência Artificial','Aprendizado de Máquina','Visão Computacional']),
 ('lab-saude', 'Laboratório de Saúde Digital', ARRAY['Informática em Saúde','Bioinformática','Diagnóstico Assistido']),
@@ -73,19 +72,15 @@ INSERT INTO research_group (group_id, name, research_fields) VALUES
 ('lab-educacao', 'Laboratório de Educação e Tecnologia', ARRAY['Tecnologia Educacional','Aprendizagem','Educação Inclusiva']),
 ('lab-redes', 'Laboratório de Redes e Segurança', ARRAY['Redes de Computadores','Cibersegurança','Sistemas Distribuídos']);
 
--- ---------------------------------------------------------------------
--- 3. user_research_group  (1 lider por grupo)
--- ---------------------------------------------------------------------
-INSERT INTO user_research_group (user_email, group_id, is_leader) VALUES
-('ana.teste@siglab.local','lab-ia',true), ('bruno.teste@siglab.local','lab-ia',false),
-('elisa.teste@siglab.local','lab-saude',true), ('felipe.teste@siglab.local','lab-saude',false),
-('isabela.teste@siglab.local','lab-ambiente',true), ('joao.teste@siglab.local','lab-ambiente',false),
-('marina.teste@siglab.local','lab-educacao',true), ('nicolas.teste@siglab.local','lab-educacao',false),
-('renata.teste@siglab.local','lab-redes',true), ('sergio.teste@siglab.local','lab-redes',false);
+-- 4. user_research_group (estado alvo: user_id + group_id)
+INSERT INTO user_research_group (user_id, group_id, is_leader) VALUES
+(1,'lab-ia',true), (2,'lab-ia',false),
+(5,'lab-saude',true), (6,'lab-saude',false),
+(9,'lab-ambiente',true), (10,'lab-ambiente',false),
+(13,'lab-educacao',true), (14,'lab-educacao',false),
+(17,'lab-redes',true), (18,'lab-redes',false);
 
--- ---------------------------------------------------------------------
--- 4. posts
--- ---------------------------------------------------------------------
+-- 5. posts
 INSERT INTO posts (group_id, publisher_user_id, title, description, content, tags, post_type, keywords, created_at) VALUES
 ('lab-ia',1,'Detecção de objetos em tempo real','Novo método para detectar objetos em imagens com baixa latência.','Resumo experimental do artigo de visão computacional.',ARRAY['IA','visão'],'ARTIGO',ARRAY['visão computacional','detecção de objetos','aprendizado profundo'],now()-interval '1 day'),
 ('lab-ia',2,'Robôs móveis em ambientes dinâmicos','Planejamento seguro de trajetórias para robôs autônomos.','Resultados de navegação e controle.',ARRAY['robótica'],'ARTIGO',ARRAY['robótica','planejamento','sistemas autônomos'],now()-interval '2 days'),
@@ -98,17 +93,11 @@ INSERT INTO posts (group_id, publisher_user_id, title, description, content, tag
 ('lab-redes',17,'Detecção de intrusão em redes','Análise distribuída de tráfego para detectar ataques.','Experimentos de segurança em redes.',ARRAY['segurança'],'ARTIGO',ARRAY['cibersegurança','redes de computadores','detecção de intrusão'],now()-interval '9 days'),
 ('lab-redes',18,'Privacidade em sistemas distribuídos','Protocolo criptográfico para serviços em nuvem.','Resumo sobre privacidade e criptografia.',ARRAY['privacidade'],'ARTIGO',ARRAY['criptografia','privacidade','sistemas distribuídos'],now()-interval '10 days');
 
--- ---------------------------------------------------------------------
--- 5. seguimentos
--- ---------------------------------------------------------------------
+-- 6. seguimentos
 INSERT INTO researcher_follows(follower_id, followed_id) VALUES
 (1,2),(1,5),(5,6),(9,10),(13,14),(17,18),(2,3),(6,7),(10,11),(14,15);
 INSERT INTO group_follows(follower_id, group_id) VALUES
 (1,'lab-ia'),(1,'lab-saude'),(5,'lab-saude'),(9,'lab-ambiente'),
 (13,'lab-educacao'),(17,'lab-redes');
-
--- Os embeddings não são fabricados pelo seed. Na primeira consulta às sugestões
--- o processamento em segundo plano indexa estes registros com o mesmo modelo
--- Cloudflare usado para usuários, grupos e posts criados normalmente.
 
 COMMIT;

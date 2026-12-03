@@ -70,8 +70,8 @@ public class VectorRepository {
               SELECT 'group', g.group_id, v.embedding <=> mine.embedding AS distance
               FROM research_group g JOIN group_vectors v ON v.group_id=g.group_id JOIN %s ON mine.user_id=? AND mine.embedding IS NOT NULL
               WHERE NOT EXISTS(SELECT 1 FROM group_follows f WHERE f.follower_id=? AND f.group_id=g.group_id)
-                AND NOT EXISTS(SELECT 1 FROM user_research_group member JOIN users member_user ON member.user_email=member_user.email
-                               WHERE member.group_id=g.group_id AND member_user.id=?)
+                AND NOT EXISTS(SELECT 1 FROM user_research_group member
+                               WHERE member.group_id=g.group_id AND member.user_id=?)
             ) candidates ORDER BY distance, type, id LIMIT 3
             """.formatted(PROFILE, PROFILE), (rs, row) -> new Suggestion(rs.getString("type"), rs.getString("id")),
                 userId, userId, userId, userId, userId, userId);

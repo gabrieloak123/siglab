@@ -1,17 +1,32 @@
 CREATE EXTENSION IF NOT EXISTS vector;
 
-ALTER TABLE users ADD COLUMN IF NOT EXISTS author_id VARCHAR(255);
+-- Perfil de pesquisa (extensão de domínio para User)
+CREATE TABLE IF NOT EXISTS researcher_profile (
+  user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  interest_areas TEXT[],
+  author_id VARCHAR(255),
+  orcid VARCHAR(19)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_researcher_profile_author_id
+  ON researcher_profile(author_id) WHERE author_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_researcher_profile_orcid
+  ON researcher_profile(orcid) WHERE orcid IS NOT NULL;
+
+-- Vínculo usuário-grupo (estado-alvo: id composto por user_id + group_id)
+CREATE INDEX IF NOT EXISTS idx_user_research_group_user_id ON user_research_group(user_id);
+CREATE INDEX IF NOT EXISTS idx_user_research_group_group_id ON user_research_group(group_id);
+
+-- Colunas de conta/identidade em users (núcleo genérico)
 ALTER TABLE users ADD COLUMN IF NOT EXISTS google_subject VARCHAR(255);
-ALTER TABLE users ADD COLUMN IF NOT EXISTS orcid VARCHAR(19);
 ALTER TABLE users ADD COLUMN IF NOT EXISTS verification_level VARCHAR(30) NOT NULL DEFAULT 'NAO_VERIFICADO';
 ALTER TABLE users ADD COLUMN IF NOT EXISTS institutional_domain VARCHAR(255);
-CREATE UNIQUE INDEX IF NOT EXISTS uq_users_author_id ON users(author_id);
-CREATE UNIQUE INDEX IF NOT EXISTS uq_users_google_subject ON users(google_subject);
-CREATE UNIQUE INDEX IF NOT EXISTS uq_users_orcid ON users(orcid);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_users_google_subject ON users(google_subject) WHERE google_subject IS NOT NULL;
 
+-- Posts
 ALTER TABLE posts ADD COLUMN IF NOT EXISTS post_type VARCHAR(20);
 ALTER TABLE posts ADD COLUMN IF NOT EXISTS keywords TEXT[];
 
+-- Social / recomendações
 CREATE TABLE IF NOT EXISTS researcher_follows (
   follower_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   followed_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -36,6 +51,7 @@ CREATE TABLE IF NOT EXISTS post_likes (
   PRIMARY KEY (user_id, post_id)
 );
 
+-- Vetores
 CREATE TABLE IF NOT EXISTS user_vectors (
   user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   embedding vector(1024) NOT NULL
@@ -49,6 +65,7 @@ CREATE TABLE IF NOT EXISTS post_vectors (
   embedding vector(1024) NOT NULL
 );
 
+-- Conferências
 CREATE TABLE IF NOT EXISTS conferences (
   id BIGINT PRIMARY KEY,
   field VARCHAR(255) NOT NULL,
@@ -71,25 +88,17 @@ CREATE TABLE IF NOT EXISTS conference_field_refresh (
   refreshed_at TIMESTAMP NOT NULL
 );
 
+-- Descoberta / curtidas
 CREATE TABLE IF NOT EXISTS user_discovery_vectors (
   user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   embedding vector(1024) NOT NULL
 );
-
 CREATE TABLE IF NOT EXISTS user_like_vectors (
   user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   embedding vector(1024) NOT NULL
 );
 
-DELETE FROM user_like_vectors;
-INSERT INTO user_like_vectors(user_id, embedding)
-SELECT l.user_id, l2_normalize(avg(l2_normalize(v.embedding)))
-FROM post_likes l JOIN post_vectors v ON v.post_id=l.post_id
-WHERE vector_norm(v.embedding)>0
-GROUP BY l.user_id
-HAVING vector_norm(avg(l2_normalize(v.embedding)))>0
-ON CONFLICT(user_id) DO UPDATE SET embedding=excluded.embedding;
-
+-- Fila de indexação
 CREATE TABLE IF NOT EXISTS indexing_jobs (
   entity_type VARCHAR(10) NOT NULL,
   entity_id VARCHAR(255) NOT NULL,

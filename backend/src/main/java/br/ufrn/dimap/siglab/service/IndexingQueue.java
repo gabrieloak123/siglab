@@ -3,11 +3,12 @@ package br.ufrn.dimap.siglab.service;
 import br.ufrn.dimap.siglab.integration.EmbeddingProvider;
 import br.ufrn.dimap.siglab.integration.KeywordExtractor;
 import br.ufrn.dimap.siglab.model.Post;
-import br.ufrn.dimap.siglab.repository.PostRepository;
 import br.ufrn.dimap.siglab.repository.PostLikeRepository;
+import br.ufrn.dimap.siglab.repository.PostRepository;
 import br.ufrn.dimap.siglab.repository.ResearchGroupRepository;
 import br.ufrn.dimap.siglab.repository.UserRepository;
 import br.ufrn.dimap.siglab.repository.VectorRepository;
+import br.ufrn.dimap.siglab.research.ResearchProfileDefinition;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -30,13 +31,15 @@ public class IndexingQueue {
     private final EmbeddingProvider embeddings;
     private final KeywordExtractor keywords;
     private final PostLikeRepository likes;
+    private final ResearchProfileDefinition research;
 
     public IndexingQueue(JdbcTemplate jdbc, TransactionTemplate transaction, UserRepository users,
                          ResearchGroupRepository groups, PostRepository posts, VectorRepository vectors,
                          EmbeddingProvider embeddings, KeywordExtractor keywords,
-                         PostLikeRepository likes) {
+                         PostLikeRepository likes, ResearchProfileDefinition research) {
         this.jdbc = jdbc; this.transaction = transaction; this.users = users; this.groups = groups;
         this.posts = posts; this.vectors = vectors; this.embeddings = embeddings; this.keywords = keywords; this.likes = likes;
+        this.research = research;
     }
 
     /** Deve ser chamado na mesma transação que salva a entidade. */
@@ -62,7 +65,9 @@ public class IndexingQueue {
         jdbc.update("""
             INSERT INTO indexing_jobs(entity_type, entity_id)
             SELECT 'USER', u.id::text FROM users u LEFT JOIN user_vectors v ON v.user_id=u.id
-            WHERE v.user_id IS NULL AND cardinality(u.interest_areas)=3 ON CONFLICT DO NOTHING
+            WHERE v.user_id IS NULL AND EXISTS (
+              SELECT 1 FROM researcher_profile p WHERE p.user_id=u.id AND cardinality(p.interest_areas)=3
+            ) ON CONFLICT DO NOTHING
             """);
         jdbc.update("""
             INSERT INTO indexing_jobs(entity_type, entity_id)
@@ -107,8 +112,13 @@ public class IndexingQueue {
 
     private Prepared prepare(Job job) {
         return switch (job.type()) {
-            case "USER" -> users.findById(Long.valueOf(job.id()))
-                    .map(user -> new Prepared(embeddings.embed(String.join(", ", user.getInterest_areas())), null)).orElse(null);
+            case "USER" -> users.findById(Long.valueOf(job.id())).map(user -> {
+                String[] areas = (String[]) research.read(user.getId())
+                        .map(p -> p.attributes().get("interest_areas")).orElse(new String[0]);
+                String text = String.join(", ", areas == null ? new String[0] : areas).trim();
+                if (text.isBlank()) return null;
+                return new Prepared(embeddings.embed(text), null);
+            }).orElse(null);
             case "GROUP" -> groups.findById(job.id())
                     .map(group -> new Prepared(embeddings.embed(String.join(", ", group.getResearch_fields())), null)).orElse(null);
             case "POST" -> posts.findById(Long.valueOf(job.id())).map(this::preparePost).orElse(null);
@@ -146,5 +156,9 @@ public class IndexingQueue {
             }
         }
         jdbc.update("DELETE FROM indexing_jobs WHERE entity_type=? AND entity_id=? AND version=?", job.type(), job.id(), job.version());
+    }
+
+    public void cancel(String type, String id) {
+        jdbc.update("DELETE FROM indexing_jobs WHERE entity_type=? AND entity_id=?", type, id);
     }
 }
