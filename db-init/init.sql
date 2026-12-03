@@ -125,8 +125,7 @@ CREATE EXTENSION IF NOT EXISTS vector;
 CREATE TABLE IF NOT EXISTS researcher_follows (
     follower_id BIGINT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
     followed_id BIGINT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-    interest_areas TEXT[],
-    interest_embedding vector(1024),
+    created_at TIMESTAMPTZ DEFAULT now(),
     PRIMARY KEY (follower_id, followed_id),
     CONSTRAINT ck_no_self_follow CHECK (follower_id <> followed_id)
 );
@@ -134,6 +133,7 @@ CREATE TABLE IF NOT EXISTS researcher_follows (
 CREATE TABLE IF NOT EXISTS group_follows (
     follower_id BIGINT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
     group_id VARCHAR(255) NOT NULL REFERENCES research_group (group_id) ON DELETE CASCADE,
+    created_at TIMESTAMPTZ DEFAULT now(),
     PRIMARY KEY (follower_id, group_id)
 );
 

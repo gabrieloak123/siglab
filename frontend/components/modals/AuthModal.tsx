@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import Script from "next/script";
 
 import { AlertBanner } from "@/components/ui/AlertBanner";
@@ -8,7 +8,6 @@ import type { Feedback } from "@/hooks/useFeedback";
 import type { RegisterPayload } from "@/hooks/useAuth";
 import { parseList } from "@/lib/utils";
 import { authApi, messageOf } from "@/lib/api";
-import { readDiscovery } from "@/lib/discovery";
 import type { AuthTab } from "@/types";
 
 interface AuthModalProps {
@@ -28,24 +27,13 @@ export function AuthModal({
   onRegister,
   onGoogle,
 }: AuthModalProps) {
-  const [tab, setTab] = useState<AuthTab>(() => readDiscovery() ? "register" : "login");
+  const [tab, setTab] = useState<AuthTab>("login");
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
-  const [interests, setInterests] = useState(() => readDiscovery()?.areas.join(", ") ?? "");
+  const [interests, setInterests] = useState("");
   const [googleCredential, setGoogleCredential] = useState("");
-  const [discovering, setDiscovering] = useState(false);
   const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
-
-  useEffect(() => {
-    const receive = (event: MessageEvent) => {
-      if (event.origin !== window.location.origin || event.data?.type !== "siglab-interest-discovery") return;
-      if (Array.isArray(event.data.areas)) setInterests(event.data.areas.join(", "));
-      setDiscovering(false);
-    };
-    window.addEventListener("message", receive);
-    return () => window.removeEventListener("message", receive);
-  }, []);
 
   if (!open) return null;
 
@@ -117,11 +105,6 @@ export function AuthModal({
     }
     if (await onGoogle(googleCredential, areas)) onClose();
   };
-
-  if (discovering) return <Modal scrollable>
-    <div className="mb-3 flex items-center justify-between gap-3"><h2 className="text-lg font-bold">Descobrir minhas áreas de interesse</h2><button type="button" className="btn-dark text-sm" onClick={() => setDiscovering(false)}>Voltar ao cadastro</button></div>
-    <iframe title="Seleção de publicações" src="/descobrir-interesses?embedded=1" sandbox="allow-scripts allow-same-origin" className="h-[70vh] w-full rounded border border-gray-300" />
-  </Modal>;
 
   return (
     <Modal>
@@ -213,20 +196,15 @@ export function AuthModal({
               className={inputClassName}
             />
           </FormField>
-          <FormField label="Três áreas de interesse (complete as ausentes)">
+          <FormField label="Três áreas de interesse">
             <input
               type="text"
-              placeholder="Ex: Inteligência Artificial, Aprendizado de Máquina"
+              placeholder="Ex: Inteligência Artificial, Redes de Computadores, Banco de Dados"
               value={interests}
               onChange={(e) => setInterests(e.target.value)}
               className={inputClassName}
             />
           </FormField>
-          <div className="rounded border border-green-200 bg-green-50 p-3 text-sm">
-            <button type="button" onClick={() => setDiscovering(true)} className="cursor-pointer font-bold text-[#3E885B] underline">Descobrir minhas áreas de interesse</button>
-            {readDiscovery() && <p className="mt-1 text-xs">Seleção pronta. Confira e complete as três áreas antes de se cadastrar.</p>}
-          </div>
-
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" onClick={onClose} className="btn-dark text-sm">
               Cancelar

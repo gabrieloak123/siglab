@@ -33,8 +33,8 @@ class FollowerNotificationServiceTest {
         service = new FollowerNotificationService(follows, groups, users, emails, "http://localhost:3000");
     }
 
-    private FollowRepository.Follower follower(long id, String email, String name, String... areas) {
-        return new FollowRepository.Follower(id, email, name, areas);
+    private FollowRepository.Follower follower(long id, String email, String name) {
+        return new FollowRepository.Follower(id, email, name);
     }
 
     private PostPublishedEvent event(String title, String content, String... keywords) {
@@ -74,28 +74,7 @@ class FollowerNotificationServiceTest {
         verifyNoInteractions(emails);
     }
 
-    @Test void researcherFollowerIsNotifiedWhenPostMatchesInterestArea() {
-        publisher();
-        group();
-        when(follows.groupFollowers("lab")).thenReturn(List.of());
-        when(follows.researcherFollowers(4L)).thenReturn(List.of(follower(3L, "carla@lab.org", "Carla", "Deep Learning")));
-
-        service.notifyFollowers(event("Deep learning aplicado", "Redes neurais convolucionais"));
-
-        verify(emails).sendEmail(eq("carla@lab.org"), anyString(), anyString());
-    }
-
-    @Test void researcherFollowerIsSkippedWhenPostDoesNotMatchInterestArea() {
-        publisher();
-        when(follows.groupFollowers("lab")).thenReturn(List.of());
-        when(follows.researcherFollowers(4L)).thenReturn(List.of(follower(3L, "carla@lab.org", "Carla", "Deep Learning")));
-
-        service.notifyFollowers(event("Colheita de café", "Relatório de campo"));
-
-        verifyNoInteractions(emails);
-    }
-
-    @Test void researcherFollowerWithoutInterestAreasReceivesEveryPost() {
+    @Test void researcherFollowerReceivesPublicationsRegardlessOfSubject() {
         publisher();
         group();
         when(follows.groupFollowers("lab")).thenReturn(List.of());

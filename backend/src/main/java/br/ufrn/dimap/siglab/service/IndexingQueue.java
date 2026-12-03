@@ -42,6 +42,9 @@ public class IndexingQueue {
         this.research = research;
     }
 
+    /** Compatibilidade: agenda vetor de perfil de usuário. */
+    public void enqueueProfile(Long userId) { enqueue("USER", userId.toString()); }
+
     /** Deve ser chamado na mesma transação que salva a entidade. */
     public void enqueue(String type, String id) {
         String deleteSql = switch (type) {

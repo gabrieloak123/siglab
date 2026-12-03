@@ -30,19 +30,24 @@ ALTER TABLE posts ADD COLUMN IF NOT EXISTS keywords TEXT[];
 CREATE TABLE IF NOT EXISTS researcher_follows (
   follower_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   followed_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  interest_areas TEXT[],
-  interest_embedding vector(1024),
   PRIMARY KEY (follower_id, followed_id),
   CONSTRAINT ck_no_self_follow CHECK (follower_id <> followed_id)
 );
-ALTER TABLE researcher_follows ADD COLUMN IF NOT EXISTS interest_areas TEXT[];
-ALTER TABLE researcher_follows ADD COLUMN IF NOT EXISTS interest_embedding vector(1024);
 
 CREATE TABLE IF NOT EXISTS group_follows (
   follower_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   group_id VARCHAR(255) NOT NULL REFERENCES research_group(group_id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ DEFAULT now(),
   PRIMARY KEY (follower_id, group_id)
 );
+ALTER TABLE group_follows ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ;
+ALTER TABLE group_follows ALTER COLUMN created_at SET DEFAULT now();
+
+ALTER TABLE researcher_follows ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ;
+ALTER TABLE researcher_follows ALTER COLUMN created_at SET DEFAULT now();
+
+ALTER TABLE group_follows ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ;
+ALTER TABLE group_follows ALTER COLUMN created_at SET DEFAULT now();
 
 CREATE TABLE IF NOT EXISTS post_likes (
   user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,

@@ -8,6 +8,7 @@ import br.ufrn.dimap.siglab.model.Post;
 import br.ufrn.dimap.siglab.model.ResearchGroup;
 import br.ufrn.dimap.siglab.model.User;
 import br.ufrn.dimap.siglab.repository.*;
+import br.ufrn.dimap.siglab.recommendation.SocialRecommendation;
 import br.ufrn.dimap.siglab.research.ResearchProfileDefinition;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -25,14 +26,15 @@ public class SocialService {
     private final PostLikeRepository likes;
     private final EmbeddingProvider embeddings;
     private final ResearchProfileDefinition research;
+    private final SocialRecommendation recommendation;
     private final double maxFollowedDistance;
 
     public SocialService(UserRepository users, ResearchGroupRepository groups, PostRepository posts,
                          VectorRepository vectors, FollowRepository follows, PostLikeRepository likes, EmbeddingProvider embeddings,
-                         ResearchProfileDefinition research,
+                         ResearchProfileDefinition research, SocialRecommendation recommendation,
                          @Value("${RECOMMENDATION_MAX_DISTANCE:0.65}") double maxFollowedDistance) {
         this.users = users; this.groups = groups; this.posts = posts; this.vectors = vectors; this.follows = follows; this.likes = likes; this.embeddings = embeddings;
-        this.research = research; this.maxFollowedDistance = maxFollowedDistance;
+        this.research = research; this.recommendation = recommendation; this.maxFollowedDistance = maxFollowedDistance;
     }
 
     public Long userId(Object value) {
@@ -48,6 +50,11 @@ public class SocialService {
                 .map(p -> p.attributes().get("interest_areas")).orElse(new String[0]);
         String[] areas = validateFollowAreas(requestedAreas, authorAreas);
         follows.researcher(me, target, areas, areas == null ? null : embeddings.embed(String.join(", ", areas)));
+    }
+
+    @Transactional
+    public void followResearcher(Long me, Long target) {
+        followResearcher(me, target, null);
     }
 
     private String[] validateFollowAreas(String[] requested, String[] available) {
@@ -73,15 +80,24 @@ public class SocialService {
     @Transactional
     public void unfollowGroup(Long me, String target) { follows.unfollowGroup(me, target); }
 
-    public List<User> researchers(Long me) { return vectors.suggestedResearchers(me).stream().map(users::findById).flatMap(Optional::stream).toList(); }
-    public List<ResearchGroup> groups(Long me) { return vectors.suggestedGroups(me).stream().map(groups::findById).flatMap(Optional::stream).toList(); }
-    public List<Post> feed(Long me, boolean followedOnly) {
-        return vectors.suggestedPosts(me, followedOnly, maxFollowedDistance).stream().map(posts::findById).flatMap(Optional::stream).toList();
+    public List<User> researchers(Long userId) {
+        return recommendation.people(userId).stream()
+                .map(users::findById).flatMap(Optional::stream).toList();
     }
+
+    public List<ResearchGroup> groups(Long userId) {
+        return recommendation.groups(userId).stream()
+                .map(groups::findById).flatMap(Optional::stream).toList();
+    }
+
+    public List<Post> feed(Long userId, boolean followedOnly) {
+        return recommendation.posts(userId, followedOnly).stream()
+                .map(posts::findById).flatMap(Optional::stream).toList();
+    }
+
     @Transactional(readOnly = true)
     public List<Post> recentPosts() { return posts.findTop6ByOrderByCreatedAtDesc(); }
     public List<Long> followedResearchers(Long me) { return follows.researchers(me); }
-    public List<FollowRepository.ResearcherFollow> researcherFollows(Long me) { return follows.researcherFollows(me); }
     public List<String> followedGroups(Long me) { return follows.groups(me); }
 
     public record PostLike(boolean liked, long count) {}
@@ -96,7 +112,6 @@ public class SocialService {
     public PostLike likePost(Long me, Long postId) {
         if (!posts.existsById(postId)) throw new ResourceNotFoundException("Post não encontrado.");
         likes.like(me, postId);
-        likes.refreshVector(me);
         return new PostLike(true, likes.count(postId));
     }
 
@@ -104,7 +119,6 @@ public class SocialService {
     public PostLike unlikePost(Long me, Long postId) {
         if (!posts.existsById(postId)) throw new ResourceNotFoundException("Post não encontrado.");
         likes.unlike(me, postId);
-        likes.refreshVector(me);
         return new PostLike(false, likes.count(postId));
     }
 }

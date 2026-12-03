@@ -94,10 +94,14 @@ INSERT INTO posts (group_id, publisher_user_id, title, description, content, tag
 ('lab-redes',18,'Privacidade em sistemas distribuídos','Protocolo criptográfico para serviços em nuvem.','Resumo sobre privacidade e criptografia.',ARRAY['privacidade'],'ARTIGO',ARRAY['criptografia','privacidade','sistemas distribuídos'],now()-interval '10 days');
 
 -- 6. seguimentos
-INSERT INTO researcher_follows(follower_id, followed_id) VALUES
-(1,2),(1,5),(5,6),(9,10),(13,14),(17,18),(2,3),(6,7),(10,11),(14,15);
-INSERT INTO group_follows(follower_id, group_id) VALUES
-(1,'lab-ia'),(1,'lab-saude'),(5,'lab-saude'),(9,'lab-ambiente'),
-(13,'lab-educacao'),(17,'lab-redes');
+INSERT INTO researcher_follows(follower_id, followed_id, created_at) VALUES
+(1,2,now()-interval '20 days'),(1,5,now()-interval '19 days'),(5,6,now()-interval '18 days'),
+(9,10,now()-interval '17 days'),(13,14,now()-interval '16 days'),(17,18,now()-interval '15 days'),
+(2,3,now()-interval '14 days'),(6,7,now()-interval '13 days'),(10,11,now()-interval '12 days'),
+(14,15,now()-interval '11 days');
+INSERT INTO group_follows(follower_id, group_id, created_at) VALUES
+(1,'lab-ia',now()-interval '20 days'),(1,'lab-saude',now()-interval '19 days'),
+(5,'lab-saude',now()-interval '18 days'),(9,'lab-ambiente',now()-interval '17 days'),
+(13,'lab-educacao',now()-interval '16 days'),(17,'lab-redes',now()-interval '15 days');
 
 COMMIT;

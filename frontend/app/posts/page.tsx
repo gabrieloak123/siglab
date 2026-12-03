@@ -38,7 +38,7 @@ export default function NetworkPostsPage() {
   }, [user?.id]);
   return <main className="max-w-4xl mx-auto w-full p-6 space-y-5">
     <nav className="flex gap-4 text-sm"><Link href="/" className="text-green-700 font-semibold">← Área do usuário</Link><Link href="/posts">Posts da rede</Link></nav>
-    <div className="flex justify-between items-center gap-4"><div><h1 className="text-2xl font-bold">Posts da rede</h1><p className="text-sm text-gray-600">Ordenados por afinidade aos seus interesses e depois pela data.</p></div>
+    <div className="flex justify-between items-center gap-4"><div><h1 className="text-2xl font-bold">Posts da rede</h1><p className="text-sm text-gray-600">Publicações recomendadas a partir da sua rede, com as mais recentes primeiro em caso de empate.</p></div>
       {groups.length > 0 && <button className="btn-green text-sm" onClick={() => setCreating(value => !value)}>{creating ? "Fechar" : "Criar post"}</button>}
     </div>
     {creating && <div className="bg-white border rounded p-5 space-y-3">
