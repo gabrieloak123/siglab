@@ -25,12 +25,10 @@ public class GraphRecommendation implements SocialRecommendation {
                 JOIN researcher_follows next_follow ON next_follow.follower_id = direct_follow.followed_id
                 WHERE direct_follow.follower_id = :userId
                 UNION ALL
-                SELECT peer.id
-                FROM users viewer
-                JOIN user_research_group mine ON mine.user_email = viewer.email
+                SELECT member.user_id
+                FROM user_research_group mine
                 JOIN user_research_group member ON member.group_id = mine.group_id
-                JOIN users peer ON peer.email = member.user_email
-                WHERE viewer.id = :userId
+                WHERE mine.user_id = :userId
             ),
             scores AS (
                 SELECT candidate_id, count(*) AS score FROM paths GROUP BY candidate_id
@@ -53,8 +51,7 @@ public class GraphRecommendation implements SocialRecommendation {
             scores AS (
                 SELECT member.group_id, count(*) AS score
                 FROM researcher_follows f
-                JOIN users followed ON followed.id = f.followed_id
-                JOIN user_research_group member ON member.user_email = followed.email
+                JOIN user_research_group member ON member.user_id = f.followed_id
                 WHERE f.follower_id = :userId
                 GROUP BY member.group_id
             )
