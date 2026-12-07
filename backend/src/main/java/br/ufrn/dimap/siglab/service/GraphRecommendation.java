@@ -1,7 +1,7 @@
 package br.ufrn.dimap.siglab.service;
 
+import br.ufrn.dimap.siglab.framework.recommendation.SocialRecommendation;
 import br.ufrn.dimap.siglab.recommendation.EligibleCandidates;
-import br.ufrn.dimap.siglab.recommendation.SocialRecommendation;
 import java.util.List;
 import java.util.Map;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;

@@ -1,4 +1,4 @@
-package br.ufrn.dimap.siglab.recommendation;
+package br.ufrn.dimap.siglab.framework.recommendation;
 
 import java.util.List;
 

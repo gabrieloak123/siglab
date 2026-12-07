@@ -4,7 +4,7 @@ import br.ufrn.dimap.siglab.repository.*;
 import br.ufrn.dimap.siglab.integration.EmbeddingProvider;
 import br.ufrn.dimap.siglab.framework.profile.ProfileSnapshot;
 import br.ufrn.dimap.siglab.research.ResearchProfileDefinition;
-import br.ufrn.dimap.siglab.recommendation.SocialRecommendation;
+import br.ufrn.dimap.siglab.framework.recommendation.SocialRecommendation;
 import br.ufrn.dimap.siglab.service.InterestService;
 import br.ufrn.dimap.siglab.model.User;
 import org.junit.jupiter.api.Test;

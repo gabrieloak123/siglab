@@ -30,7 +30,7 @@ class GraphRecommendationTest {
             CREATE TEMP TABLE users (id bigint PRIMARY KEY, email text UNIQUE) ON COMMIT DROP;
             CREATE TEMP TABLE research_group (group_id text PRIMARY KEY) ON COMMIT DROP;
             CREATE TEMP TABLE user_research_group (
-                user_email text, group_id text, PRIMARY KEY (user_email, group_id)
+                user_id bigint, group_id text, PRIMARY KEY (user_id, group_id)
             ) ON COMMIT DROP;
             CREATE TEMP TABLE researcher_follows (
                 follower_id bigint, followed_id bigint, created_at timestamptz,
