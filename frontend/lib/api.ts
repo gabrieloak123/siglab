@@ -45,6 +45,7 @@ export const authApi = {
 };
 export const socialApi = {
   recentPosts: () => request<Post[]>("/api/social/recent-posts"),
+  discoverInterests: (postIds: number[]) => request<{ interestAreas: string[] }>("/api/social/discover-interests", { method: "POST", ...jsonBody({ postIds }) }),
   researchers: () => request<User[]>("/api/social/suggestions/researchers"),
   groups: () => request<ResearchGroup[]>("/api/social/suggestions/groups"),
   conferences: () => request<ConferenceSuggestion[]>("/api/social/suggestions/conferences"),

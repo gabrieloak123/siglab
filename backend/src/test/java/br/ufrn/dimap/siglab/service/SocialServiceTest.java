@@ -5,6 +5,7 @@ import br.ufrn.dimap.siglab.integration.EmbeddingProvider;
 import br.ufrn.dimap.siglab.framework.profile.ProfileSnapshot;
 import br.ufrn.dimap.siglab.research.ResearchProfileDefinition;
 import br.ufrn.dimap.siglab.recommendation.SocialRecommendation;
+import br.ufrn.dimap.siglab.service.InterestService;
 import br.ufrn.dimap.siglab.model.User;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -24,6 +25,7 @@ class SocialServiceTest {
     @Mock EmbeddingProvider embeddings;
     @Mock ResearchProfileDefinition research;
     @Mock SocialRecommendation recommendation;
+    @Mock InterestService interests;
     @Test void refusesSelfFollowWithoutWriting() {
         SocialService service = service();
         assertThrows(IllegalArgumentException.class, () -> service.followResearcher(1L,1L,null));
@@ -82,5 +84,13 @@ class SocialServiceTest {
         verify(likes).unlike(1L, 7L);
         verify(likes).refreshVector(1L);
     }
-    private SocialService service() { return new SocialService(users, groups, posts, vectors, follows, likes, embeddings, research, recommendation, 0.65); }
+        @Test void discoversThreeInterestAreasFromSelectedPosts() {
+        SocialService service = service();
+        var post = br.ufrn.dimap.siglab.model.Post.builder().id(1L).title("IA").tags(new String[]{"IA", "Robótica"}).keywords(new String[]{"IA", "Visão"}).build();
+        when(posts.findAllById(java.util.List.of(1L))).thenReturn(java.util.List.of(post));
+        when(interests.discoverFromPosts(java.util.List.of(post))).thenReturn(new String[]{"IA", "Robótica", "Visão"});
+        assertArrayEquals(new String[]{"IA", "Robótica", "Visão"}, service.discoverInterestAreas(java.util.List.of(1L)));
+    }
+
+    private SocialService service() { return new SocialService(users, groups, posts, vectors, follows, likes, embeddings, research, recommendation, interests, 0.65); }
 }

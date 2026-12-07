@@ -27,14 +27,15 @@ public class SocialService {
     private final EmbeddingProvider embeddings;
     private final ResearchProfileDefinition research;
     private final SocialRecommendation recommendation;
+    private final InterestService interests;
     private final double maxFollowedDistance;
 
     public SocialService(UserRepository users, ResearchGroupRepository groups, PostRepository posts,
                          VectorRepository vectors, FollowRepository follows, PostLikeRepository likes, EmbeddingProvider embeddings,
-                         ResearchProfileDefinition research, SocialRecommendation recommendation,
+                         ResearchProfileDefinition research, SocialRecommendation recommendation, InterestService interests,
                          @Value("${RECOMMENDATION_MAX_DISTANCE:0.65}") double maxFollowedDistance) {
         this.users = users; this.groups = groups; this.posts = posts; this.vectors = vectors; this.follows = follows; this.likes = likes; this.embeddings = embeddings;
-        this.research = research; this.recommendation = recommendation; this.maxFollowedDistance = maxFollowedDistance;
+        this.research = research; this.recommendation = recommendation; this.interests = interests; this.maxFollowedDistance = maxFollowedDistance;
     }
 
     public Long userId(Object value) {
@@ -97,6 +98,14 @@ public class SocialService {
 
     @Transactional(readOnly = true)
     public List<Post> recentPosts() { return posts.findTop6ByOrderByCreatedAtDesc(); }
+
+    @Transactional(readOnly = true)
+    public String[] discoverInterestAreas(List<Long> postIds) {
+        List<Long> ids = postIds == null ? List.of()
+                : postIds.stream().filter(Objects::nonNull).distinct().limit(20).toList();
+        List<Post> selected = ids.isEmpty() ? List.of() : posts.findAllById(ids);
+        return interests.discoverFromPosts(selected);
+    }
     public List<Long> followedResearchers(Long me) { return follows.researchers(me); }
     public List<String> followedGroups(Long me) { return follows.groups(me); }
 

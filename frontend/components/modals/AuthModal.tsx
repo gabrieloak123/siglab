@@ -7,8 +7,8 @@ import { Modal } from "@/components/ui/Modal";
 import type { Feedback } from "@/hooks/useFeedback";
 import type { RegisterPayload } from "@/hooks/useAuth";
 import { parseList } from "@/lib/utils";
-import { authApi, messageOf } from "@/lib/api";
-import type { AuthTab } from "@/types";
+import { authApi, messageOf, socialApi } from "@/lib/api";
+import type { AuthTab, Post } from "@/types";
 
 interface AuthModalProps {
   open: boolean;
@@ -33,6 +33,10 @@ export function AuthModal({
   const [password, setPassword] = useState("");
   const [interests, setInterests] = useState("");
   const [googleCredential, setGoogleCredential] = useState("");
+  const [discoverOpen, setDiscoverOpen] = useState(false);
+  const [discoverPosts, setDiscoverPosts] = useState<Post[]>([]);
+  const [selectedPosts, setSelectedPosts] = useState<number[]>([]);
+  const [discovering, setDiscovering] = useState(false);
   const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
 
   if (!open) return null;
@@ -104,6 +108,39 @@ export function AuthModal({
       feedback.fail("Confirme exatamente três áreas de interesse distintas."); return;
     }
     if (await onGoogle(googleCredential, areas)) onClose();
+  };
+
+  const openDiscovery = async () => {
+    const next = !discoverOpen;
+    setDiscoverOpen(next);
+    if (!next || discoverPosts.length > 0) return;
+    try {
+      setDiscoverPosts(await socialApi.recentPosts());
+    } catch (error) {
+      feedback.fail(messageOf(error, { api: "Não foi possível carregar posts para descoberta.", network: "Falha de conexão." }));
+    }
+  };
+
+  const toggleDiscoveryPost = (id: number) => {
+    setSelectedPosts(current => current.includes(id) ? current.filter(value => value !== id) : [...current, id]);
+  };
+
+  const suggestAreas = async () => {
+    if (selectedPosts.length === 0) {
+      feedback.fail("Selecione ao menos um post.");
+      return;
+    }
+    setDiscovering(true);
+    try {
+      const result = await socialApi.discoverInterests(selectedPosts);
+      setInterests(result.interestAreas.join(", "));
+      setDiscoverOpen(false);
+      feedback.clear();
+    } catch (error) {
+      feedback.fail(messageOf(error, { api: "Selecione posts com temas suficientes para descobrir três áreas.", network: "Falha de conexão." }));
+    } finally {
+      setDiscovering(false);
+    }
   };
 
   return (
@@ -205,6 +242,29 @@ export function AuthModal({
               className={inputClassName}
             />
           </FormField>
+          <div className="space-y-2">
+            <button type="button" onClick={() => void openDiscovery()} className="text-sm font-semibold text-[#3E885B] underline">
+              {discoverOpen ? "Ocultar descoberta de áreas" : "Descobrir áreas de interesse"}
+            </button>
+            {discoverOpen && <div className="rounded border border-gray-200 bg-gray-50 p-3 space-y-2">
+              <p className="text-xs text-gray-600">Selecione posts que combinam com você. Vamos sugerir três áreas automaticamente.</p>
+              <div className="max-h-48 overflow-y-auto space-y-2">
+                {discoverPosts.length === 0 && <p className="text-xs text-gray-500">Nenhum post disponível no momento.</p>}
+                {discoverPosts.map(post => post.id !== undefined && (
+                  <label key={post.id} className="flex gap-2 text-sm items-start">
+                    <input type="checkbox" checked={selectedPosts.includes(post.id)} onChange={() => toggleDiscoveryPost(post.id!)} className="mt-1" />
+                    <span>
+                      <span className="font-medium">{post.title}</span>
+                      {(post.tags?.length || post.keywords?.length) && <span className="block text-xs text-gray-500">{[...(post.tags ?? []), ...(post.keywords ?? [])].slice(0, 4).join(", ")}</span>}
+                    </span>
+                  </label>
+                ))}
+              </div>
+              <button type="button" onClick={() => void suggestAreas()} disabled={discovering} className="btn-dark text-sm">
+                {discovering ? "Sugerindo..." : "Sugerir áreas"}
+              </button>
+            </div>}
+          </div>
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" onClick={onClose} className="btn-dark text-sm">
               Cancelar

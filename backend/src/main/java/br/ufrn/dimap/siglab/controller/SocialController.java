@@ -1,6 +1,8 @@
 package br.ufrn.dimap.siglab.controller;
 
 import br.ufrn.dimap.siglab.dto.ConferenceSuggestionDTO;
+import br.ufrn.dimap.siglab.dto.DiscoveryRequest;
+import br.ufrn.dimap.siglab.dto.DiscoveryResponse;
 import br.ufrn.dimap.siglab.model.Post;
 import br.ufrn.dimap.siglab.model.ResearchGroup;
 import br.ufrn.dimap.siglab.model.User;
@@ -64,6 +66,12 @@ public class SocialController {
     }
     @GetMapping("/recent-posts")
     public List<Post> recentPosts() { return social.recentPosts(); }
+
+    @PostMapping("/discover-interests")
+    public DiscoveryResponse discoverInterests(@RequestBody(required = false) DiscoveryRequest request) {
+        List<Long> ids = request == null || request.postIds() == null ? List.of() : request.postIds();
+        return new DiscoveryResponse(social.discoverInterestAreas(ids));
+    }
     @GetMapping("/following")
     public Map<String,Object> following(HttpServletRequest req) {
         Long id=me(req);
