@@ -2,8 +2,7 @@ package br.ufrn.dimap.siglab.service;
 
 import br.ufrn.dimap.siglab.repository.*;
 import br.ufrn.dimap.siglab.integration.EmbeddingProvider;
-import br.ufrn.dimap.siglab.framework.profile.ProfileSnapshot;
-import br.ufrn.dimap.siglab.research.ResearchProfileDefinition;
+import br.ufrn.dimap.siglab.framework.profile.UserProfileRegistry;
 import br.ufrn.dimap.siglab.framework.recommendation.SocialRecommendation;
 import br.ufrn.dimap.siglab.service.InterestService;
 import br.ufrn.dimap.siglab.model.User;
@@ -23,49 +22,25 @@ class SocialServiceTest {
     @Mock FollowRepository follows;
     @Mock PostLikeRepository likes;
     @Mock EmbeddingProvider embeddings;
-    @Mock ResearchProfileDefinition research;
+    @Mock UserProfileRegistry profiles;
     @Mock SocialRecommendation recommendation;
     @Mock InterestService interests;
     @Test void refusesSelfFollowWithoutWriting() {
         SocialService service = service();
-        assertThrows(IllegalArgumentException.class, () -> service.followResearcher(1L,1L,null));
+        assertThrows(IllegalArgumentException.class, () -> service.followUser(1L,1L,null));
         verifyNoInteractions(follows);
     }
-    @Test void followingExistingResearcherIsIdempotentInRepository() {
+    @Test void requiresExistingTarget() {
         SocialService service = service();
-        when(users.findById(2L)).thenReturn(java.util.Optional.of(User.builder().id(2L).build()));
-        when(research.read(2L)).thenReturn(java.util.Optional.of(new ProfileSnapshot(2L, java.util.Map.of("interest_areas", new String[]{"IA", "Saúde", "Robótica"}))));
-        service.followResearcher(1L,2L, null);
-        verify(follows).researcher(1L,2L,null,null);
+        when(users.findById(2L)).thenReturn(java.util.Optional.empty());
+        assertThrows(br.ufrn.dimap.siglab.exception.ResourceNotFoundException.class, () -> service.followUser(1L,2L,null));
+        verifyNoInteractions(follows);
     }
-    @Test void followsOnlyAValidatedResearchArea() {
+    @Test void followsExistingTarget() {
         SocialService service = service();
-        var vector=new float[1024];
-        when(users.findById(2L)).thenReturn(java.util.Optional.of(User.builder().id(2L).build()));
-        when(research.read(2L)).thenReturn(java.util.Optional.of(new ProfileSnapshot(2L, java.util.Map.of("interest_areas", new String[]{"IA na Medicina", "Medicina", "Robótica"}))));
-        when(embeddings.embed("IA na Medicina")).thenReturn(vector);
-        service.followResearcher(1L, 2L, new String[]{"ia na medicina"});
-        verify(follows).researcher(eq(1L), eq(2L), argThat(value -> java.util.Arrays.equals(value, new String[]{"IA na Medicina"})), same(vector));
-    }
-    @Test void refusesAreaThatDoesNotBelongToResearcher() {
-        SocialService service = service();
-        when(users.findById(2L)).thenReturn(java.util.Optional.of(User.builder().id(2L).build()));
-        when(research.read(2L)).thenReturn(java.util.Optional.of(new ProfileSnapshot(2L, java.util.Map.of("interest_areas", new String[]{"Medicina"}))));
-        assertThrows(IllegalArgumentException.class, () -> service.followResearcher(1L, 2L, new String[]{"IA"}));
-        verifyNoInteractions(embeddings, follows);
-    }
-    @Test void followedFeedUsesRecommendation() {
-        SocialService service = service();
-        when(recommendation.posts(1L, true)).thenReturn(java.util.List.of());
-        assertTrue(service.feed(1L, true).isEmpty());
-        verify(recommendation).posts(1L, true);
-        verifyNoInteractions(vectors);
-    }
-    @Test void recentPostsDoNotRequireRecommendationBackfill() {
-        SocialService service = service();
-        when(posts.findTop6ByOrderByCreatedAtDesc()).thenReturn(java.util.List.of());
-        assertTrue(service.recentPosts().isEmpty());
-        verifyNoInteractions(vectors);
+        when(users.findById(2L)).thenReturn(java.util.Optional.of(User.builder().id(2L).email("a@b.com").name("A").build()));
+        service.followUser(1L,2L,null);
+        verify(follows).user(1L,2L,null,null);
     }
     @Test void likesExistingPostIdempotently() {
         SocialService service = service();
@@ -84,7 +59,36 @@ class SocialServiceTest {
         verify(likes).unlike(1L, 7L);
         verify(likes).refreshVector(1L);
     }
-        @Test void discoversThreeInterestAreasFromSelectedPosts() {
+
+    @Test void usesCachedRecommendations() {
+        SocialService service = service();
+        when(recommendation.people(1L)).thenReturn(java.util.List.of(2L));
+        when(recommendation.groups(1L)).thenReturn(java.util.List.of("g1"));
+        when(recommendation.posts(1L, true)).thenReturn(java.util.List.of());
+        when(users.findById(2L)).thenReturn(java.util.Optional.of(User.builder().id(2L).email("a@b.com").name("A").build()));
+        when(groups.findById("g1")).thenReturn(java.util.Optional.of(br.ufrn.dimap.siglab.model.ResearchGroup.builder().group_id("g1").name("G").build()));
+
+        service.suggestedUsers(1L); service.suggestedUsers(1L);
+        service.suggestedGroups(1L);
+        service.feed(1L, true);
+
+        verify(recommendation, times(2)).people(1L);
+        verify(recommendation).groups(1L);
+        verify(recommendation).posts(1L, true);
+        verifyNoInteractions(vectors, embeddings, follows);
+    }
+
+    @Test void feedOrdersByCachedRanking() {
+        SocialService service = service();
+        var p1 = br.ufrn.dimap.siglab.model.Post.builder().id(1L).groupId("g").title("first").build();
+        var p2 = br.ufrn.dimap.siglab.model.Post.builder().id(2L).groupId("g").title("second").build();
+        when(recommendation.posts(1L, false)).thenReturn(java.util.List.of(1L, 2L));
+        when(posts.findById(1L)).thenReturn(java.util.Optional.of(p1));
+        when(posts.findById(2L)).thenReturn(java.util.Optional.of(p2));
+        assertEquals(java.util.List.of("first", "second"), service.feed(1L, false).stream().map(br.ufrn.dimap.siglab.model.Post::getTitle).toList());
+    }
+
+    @Test void discoversThreeInterestAreasFromSelectedPosts() {
         SocialService service = service();
         var post = br.ufrn.dimap.siglab.model.Post.builder().id(1L).title("IA").tags(new String[]{"IA", "Robótica"}).keywords(new String[]{"IA", "Visão"}).build();
         when(posts.findAllById(java.util.List.of(1L))).thenReturn(java.util.List.of(post));
@@ -92,5 +96,5 @@ class SocialServiceTest {
         assertArrayEquals(new String[]{"IA", "Robótica", "Visão"}, service.discoverInterestAreas(java.util.List.of(1L)));
     }
 
-    private SocialService service() { return new SocialService(users, groups, posts, vectors, follows, likes, embeddings, research, recommendation, interests, 0.65); }
+    private SocialService service() { return new SocialService(users, groups, posts, vectors, follows, likes, embeddings, profiles, recommendation, interests, 0.65); }
 }

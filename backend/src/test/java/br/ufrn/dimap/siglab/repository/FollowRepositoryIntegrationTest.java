@@ -30,9 +30,9 @@ class FollowRepositoryIntegrationTest {
                 SELECT created_at FROM researcher_follows WHERE follower_id=? AND followed_id=?
                 """, OffsetDateTime.class, follower, followed);
 
-        follows.researcher(follower, followed);
+        follows.user(follower, followed);
 
-        assertEquals(List.of(followed), follows.researchers(follower));
+        assertEquals(List.of(followed), follows.users(follower));
         assertEquals(createdAt, jdbc.queryForObject("""
                 SELECT created_at FROM researcher_follows WHERE follower_id=? AND followed_id=?
                 """, OffsetDateTime.class, follower, followed));

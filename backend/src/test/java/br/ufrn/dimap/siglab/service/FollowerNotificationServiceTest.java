@@ -53,7 +53,7 @@ class FollowerNotificationServiceTest {
         publisher();
         group();
         when(follows.groupFollowers("lab")).thenReturn(List.of(follower(1L, "ana@lab.org", "Ana")));
-        when(follows.researcherFollowers(4L)).thenReturn(List.of(
+        when(follows.userFollowers(4L)).thenReturn(List.of(
                 follower(1L, "ana@lab.org", "Ana"),
                 follower(2L, "bruno@lab.org", "Bruno")));
 
@@ -67,7 +67,7 @@ class FollowerNotificationServiceTest {
     @Test void neverNotifiesTheAuthor() {
         publisher();
         when(follows.groupFollowers("lab")).thenReturn(List.of(follower(4L, "lider@lab.org", "Líder")));
-        when(follows.researcherFollowers(4L)).thenReturn(List.of(follower(4L, "LIDER@lab.org", "Líder")));
+        when(follows.userFollowers(4L)).thenReturn(List.of(follower(4L, "LIDER@lab.org", "Líder")));
 
         service.notifyFollowers(event("Novo artigo", "Conteúdo"));
 
@@ -78,7 +78,7 @@ class FollowerNotificationServiceTest {
         publisher();
         group();
         when(follows.groupFollowers("lab")).thenReturn(List.of());
-        when(follows.researcherFollowers(4L)).thenReturn(List.of(follower(3L, "carla@lab.org", "Carla")));
+        when(follows.userFollowers(4L)).thenReturn(List.of(follower(3L, "carla@lab.org", "Carla")));
 
         service.notifyFollowers(event("Colheita de café", "Relatório de campo"));
 
@@ -90,7 +90,7 @@ class FollowerNotificationServiceTest {
         group();
         when(follows.groupFollowers("lab")).thenReturn(List.of(
                 follower(1L, "ana@lab.org", "Ana"), follower(2L, "bruno@lab.org", "Bruno")));
-        when(follows.researcherFollowers(4L)).thenReturn(List.of());
+        when(follows.userFollowers(4L)).thenReturn(List.of());
         doThrow(new ExternalServiceException("Falha ao enviar e-mail: Connection refused"))
                 .when(emails).sendEmail(eq("ana@lab.org"), anyString(), anyString());
 
@@ -104,7 +104,7 @@ class FollowerNotificationServiceTest {
         publisher();
         group();
         when(follows.groupFollowers("lab")).thenReturn(List.of(follower(1L, "ana@lab.org", "Ana")));
-        when(follows.researcherFollowers(4L)).thenReturn(List.of());
+        when(follows.userFollowers(4L)).thenReturn(List.of());
 
         service.notifyFollowers(event("Novo artigo", "Conteúdo do post"));
 
@@ -121,7 +121,7 @@ class FollowerNotificationServiceTest {
     @Test void nothingIsSentWhenThereAreNoFollowers() {
         publisher();
         when(follows.groupFollowers("lab")).thenReturn(List.of());
-        when(follows.researcherFollowers(4L)).thenReturn(List.of());
+        when(follows.userFollowers(4L)).thenReturn(List.of());
 
         service.notifyFollowers(event("Novo artigo", "Conteúdo"));
 

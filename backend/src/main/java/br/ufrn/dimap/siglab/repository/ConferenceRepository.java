@@ -12,7 +12,7 @@ import java.util.Optional;
 
 /**
  * Cache local (via JDBC) das conferências da Conference Partner, com embeddings pgvector
- * no mesmo espaço vetorial de 1024 dimensões usado por pesquisadores, grupos e posts —
+ * no mesmo espaço vetorial de 1024 dimensões usado por usuários, grupos e posts —
  * o que permite ordenar por proximidade com o usuário com o mesmo operador de cosseno
  * ({@code <=>}) das demais sugestões do SIGLab.
  * <p>
@@ -76,7 +76,7 @@ public class ConferenceRepository {
 
     /**
      * Sugestões ordenadas por proximidade de cosseno com o perfil do usuário
-     * (mesmo operador {@code <=>} de "Pesquisadores sugeridos"), restritas a
+     * (mesmo operador {@code <=>} das sugestões de usuários), restritas a
      * conferências futuras dos campos informados.
      *
      * @param userId  usuário dono do perfil de referência

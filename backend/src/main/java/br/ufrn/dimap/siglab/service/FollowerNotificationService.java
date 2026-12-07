@@ -43,7 +43,7 @@ public class FollowerNotificationService {
             for (FollowRepository.Follower follower : follows.groupFollowers(event.groupId())) {
                 send(follower, event, groupName, notified);
             }
-            for (FollowRepository.Follower follower : follows.researcherFollowers(event.publisherUserId())) {
+            for (FollowRepository.Follower follower : follows.userFollowers(event.publisherUserId())) {
                 if (matches(follower.interestAreas(), postText)) send(follower, event, groupName, notified);
             }
         } catch (Exception ex) {

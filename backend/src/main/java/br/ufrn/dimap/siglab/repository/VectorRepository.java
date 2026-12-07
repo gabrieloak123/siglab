@@ -53,8 +53,8 @@ public class VectorRepository {
     public List<Long> missingPosts() {
         return jdbc.queryForList("SELECT p.id FROM posts p LEFT JOIN post_vectors v ON v.post_id=p.id WHERE v.post_id IS NULL", Long.class);
     }
-    public List<Long> suggestedResearchers(Long userId) {
-        return suggestions(userId).stream().filter(s -> s.type().equals("researcher"))
+    public List<Long> suggestedUsers(Long userId) {
+        return suggestions(userId).stream().filter(s -> s.type().equals("user"))
                 .map(s -> Long.valueOf(s.id())).toList();
     }
     public List<String> suggestedGroups(Long userId) {
@@ -63,7 +63,7 @@ public class VectorRepository {
     public List<Suggestion> suggestions(Long userId) {
         return jdbc.query("""
             SELECT type, id FROM (
-              SELECT 'researcher' AS type, u.id::text AS id, v.embedding <=> mine.embedding AS distance
+              SELECT 'user' AS type, u.id::text AS id, v.embedding <=> mine.embedding AS distance
               FROM users u JOIN user_vectors v ON v.user_id=u.id JOIN %s ON mine.user_id=? AND mine.embedding IS NOT NULL
               WHERE u.id<>? AND NOT EXISTS(SELECT 1 FROM researcher_follows f WHERE f.follower_id=? AND f.followed_id=u.id)
               UNION ALL

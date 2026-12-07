@@ -58,6 +58,16 @@ public class ResearchProfileDefinition implements UserProfileDefinition {
     }
 
     @Override
+    public List<String> publicTopics(Long userId) {
+        return read(userId)
+                .map(p -> p.attributes().get("interest_areas"))
+                .filter(String[].class::isInstance)
+                .map(String[].class::cast)
+                .map(List::of)
+                .orElse(List.of());
+    }
+
+    @Override
     @Transactional
     public ProfileSnapshot write(Long userId, Map<String, Object> values) {
         User user = users.findById(userId)

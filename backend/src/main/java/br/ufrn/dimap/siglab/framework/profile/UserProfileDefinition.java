@@ -60,4 +60,9 @@ public interface UserProfileDefinition {
                 .filter(m -> m.hasRole(role))
                 .count();
     }
+
+    /** Tópicos públicos do perfil (ex.: áreas de interesse), usados por fluxos genéricos como follow. */
+    default List<String> publicTopics(Long userId) {
+        return List.of();
+    }
 }

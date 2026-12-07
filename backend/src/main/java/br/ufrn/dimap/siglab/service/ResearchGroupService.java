@@ -106,16 +106,16 @@ public class ResearchGroupService {
         if (!researchGroupRepository.existsById(groupId))
             throw new ResourceNotFoundException("Grupo de pesquisa não encontrado com o ID: " + groupId);
         if (leaderEmail == null || leaderEmail.isBlank())
-            throw new AccessDeniedException("Acesso negado: a identificação do líder/orientador é obrigatória para excluir o grupo.");
+            throw new AccessDeniedException("Acesso negado: a identificação do usuário líder é obrigatória para excluir o grupo.");
 
         User leader = userRepository.findByEmail(leaderEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("Usuário orientador não encontrado com o e-mail: " + leaderEmail));
+                .orElseThrow(() -> new ResourceNotFoundException("Usuário líder não encontrado com o e-mail: " + leaderEmail));
         if (!research.hasRole(leader.getId(), groupId, ResearchProfileDefinition.ROLE_LEADER))
-            throw new AccessDeniedException("Acesso negado: apenas orientadores/líderes do grupo podem excluí-lo.");
+            throw new AccessDeniedException("Acesso negado: apenas líderes do grupo podem excluí-lo.");
         if (leaderPassword == null || leaderPassword.isBlank())
-            throw new AccessDeniedException("A confirmação da senha do orientador é obrigatória para excluir o grupo de pesquisa.");
+            throw new AccessDeniedException("A confirmação da senha do usuário líder é obrigatória para excluir o grupo de pesquisa.");
         if (!passwordEncoder.matches(leaderPassword, leader.getPassword()))
-            throw new AccessDeniedException("Senha incorreta do orientador. Não foi possível excluir o grupo de pesquisa.");
+            throw new AccessDeniedException("Senha incorreta. Não foi possível excluir o grupo de pesquisa.");
 
         groupInviteRepository.deleteByGroupId(groupId);
         memberships.deleteAll(memberships.findByGroupId(groupId));

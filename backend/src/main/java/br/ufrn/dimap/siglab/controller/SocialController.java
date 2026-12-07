@@ -32,9 +32,9 @@ public class SocialController {
         return social.userId(session == null ? null : session.getAttribute("userId"));
     }
     @GetMapping("/suggestions/researchers")
-    public List<User> researchers(HttpServletRequest req) { return social.researchers(me(req)); }
+    public List<User> suggestedUsers(HttpServletRequest req) { return social.suggestedUsers(me(req)); }
     @GetMapping("/suggestions/groups")
-    public List<ResearchGroup> groups(HttpServletRequest req) { return social.groups(me(req)); }
+    public List<ResearchGroup> suggestedGroups(HttpServletRequest req) { return social.suggestedGroups(me(req)); }
     @GetMapping("/suggestions/conferences")
     public List<ConferenceSuggestionDTO> suggestionConferences(HttpServletRequest req) {
         return conferences.recommend(me(req));
@@ -75,16 +75,16 @@ public class SocialController {
     @GetMapping("/following")
     public Map<String,Object> following(HttpServletRequest req) {
         Long id=me(req);
-        return Map.of("researchers", social.followedResearchers(id), "groups", social.followedGroups(id));
+        return Map.of("researchers", social.followedUsers(id), "groups", social.followedGroups(id));
     }
     @PostMapping("/researchers/{id}/follow")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void followResearcher(HttpServletRequest req, @PathVariable Long id) {
-        social.followResearcher(me(req), id);
+    public void followUser(HttpServletRequest req, @PathVariable Long id) {
+        social.followUser(me(req), id);
     }
     @DeleteMapping("/researchers/{id}/follow")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void unfollowResearcher(HttpServletRequest req, @PathVariable Long id) { social.unfollowResearcher(me(req), id); }
+    public void unfollowUser(HttpServletRequest req, @PathVariable Long id) { social.unfollowUser(me(req), id); }
     @PostMapping("/groups/{id}/follow")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void followGroup(HttpServletRequest req, @PathVariable String id) { social.followGroup(me(req), id); }
