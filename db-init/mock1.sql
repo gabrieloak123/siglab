@@ -93,6 +93,39 @@ INSERT INTO posts (group_id, publisher_user_id, title, description, content, tag
 ('lab-redes',17,'Detecção de intrusão em redes','Análise distribuída de tráfego para detectar ataques.','Experimentos de segurança em redes.',ARRAY['segurança'],'ARTIGO',ARRAY['cibersegurança','redes de computadores','detecção de intrusão'],now()-interval '9 days'),
 ('lab-redes',18,'Privacidade em sistemas distribuídos','Protocolo criptográfico para serviços em nuvem.','Resumo sobre privacidade e criptografia.',ARRAY['privacidade'],'ARTIGO',ARRAY['criptografia','privacidade','sistemas distribuídos'],now()-interval '10 days');
 
+-- 5.1 Vetores mockados de 1024 dimensões (sem chamada a serviço externo).
+INSERT INTO user_vectors (user_id, embedding)
+SELECT u.id,
+       ('[' || array_to_string(
+           array_agg(
+             CASE WHEN (u.id * 31 + n) % 7 = 0 THEN 0.9
+                  WHEN (u.id * 17 + n) % 5 = 0 THEN 0.6
+                  ELSE 0.1 END
+             ORDER BY n), ',') || ']')::vector
+FROM users u
+CROSS JOIN generate_series(1, 1024) n
+GROUP BY u.id;
+
+INSERT INTO group_vectors (group_id, embedding)
+SELECT g.group_id,
+       ('[' || array_to_string(
+           array_agg(
+             CASE WHEN (length(g.group_id) + n) % 5 = 0 THEN 0.9 ELSE 0.1 END
+             ORDER BY n), ',') || ']')::vector
+FROM research_group g
+CROSS JOIN generate_series(1, 1024) n
+GROUP BY g.group_id;
+
+INSERT INTO post_vectors (post_id, embedding)
+SELECT p.id,
+       ('[' || array_to_string(
+           array_agg(
+             CASE WHEN (p.id + n) % 11 = 0 THEN 0.8 ELSE 0.2 END
+             ORDER BY n), ',') || ']')::vector
+FROM posts p
+CROSS JOIN generate_series(1, 1024) n
+GROUP BY p.id;
+
 -- 6. seguimentos
 INSERT INTO researcher_follows(follower_id, followed_id, created_at) VALUES
 (1,2,now()-interval '20 days'),(1,5,now()-interval '19 days'),(5,6,now()-interval '18 days'),

@@ -11,6 +11,7 @@ import br.ufrn.dimap.siglab.repository.VectorRepository;
 import br.ufrn.dimap.siglab.research.ResearchProfileDefinition;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -32,14 +33,17 @@ public class IndexingQueue {
     private final KeywordExtractor keywords;
     private final PostLikeRepository likes;
     private final ResearchProfileDefinition research;
+    private final boolean indexingEnabled;
 
     public IndexingQueue(JdbcTemplate jdbc, TransactionTemplate transaction, UserRepository users,
                          ResearchGroupRepository groups, PostRepository posts, VectorRepository vectors,
                          EmbeddingProvider embeddings, KeywordExtractor keywords,
-                         PostLikeRepository likes, ResearchProfileDefinition research) {
+                         PostLikeRepository likes, ResearchProfileDefinition research,
+                         @Value("${INDEXING_ENABLED:true}") boolean indexingEnabled) {
         this.jdbc = jdbc; this.transaction = transaction; this.users = users; this.groups = groups;
         this.posts = posts; this.vectors = vectors; this.embeddings = embeddings; this.keywords = keywords; this.likes = likes;
         this.research = research;
+        this.indexingEnabled = indexingEnabled;
     }
 
     /** Compatibilidade: agenda vetor de perfil de usuário. */
@@ -47,6 +51,7 @@ public class IndexingQueue {
 
     /** Deve ser chamado na mesma transação que salva a entidade. */
     public void enqueue(String type, String id) {
+        if (!indexingEnabled) return;
         String deleteSql = switch (type) {
             case "USER" -> "DELETE FROM user_vectors WHERE user_id=?::bigint";
             case "GROUP" -> "DELETE FROM group_vectors WHERE group_id=?";
@@ -65,6 +70,7 @@ public class IndexingQueue {
     /** Descobre dados legados e seeds sem vetor, sem reabrir trabalhos que falharam. */
     @Scheduled(initialDelayString = "${INDEX_DISCOVERY_INITIAL_DELAY_MS:30000}", fixedDelayString = "${INDEX_DISCOVERY_DELAY_MS:60000}")
     public void discoverMissing() {
+        if (!indexingEnabled) return;
         jdbc.update("""
             INSERT INTO indexing_jobs(entity_type, entity_id)
             SELECT 'USER', u.id::text FROM users u LEFT JOIN user_vectors v ON v.user_id=u.id
@@ -89,6 +95,7 @@ public class IndexingQueue {
 
     @Scheduled(initialDelayString = "${INDEX_WORKER_INITIAL_DELAY_MS:35000}", fixedDelayString = "${INDEX_WORKER_DELAY_MS:1000}")
     public void processNext() {
+        if (!indexingEnabled) return;
         List<Job> jobs = jdbc.query("""
             UPDATE indexing_jobs SET status='PROCESSING', lease_until=now()+interval '5 minutes'
             WHERE (entity_type,entity_id) = (

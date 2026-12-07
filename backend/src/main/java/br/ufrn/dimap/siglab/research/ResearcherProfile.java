@@ -18,7 +18,7 @@ public class ResearcherProfile implements Persistable<Long> {
     @Column(name = "user_id")
     private Long userId;
 
-    @OneToOne(fetch = FetchType.LAZY, optional = false)
+    @OneToOne(fetch = FetchType.LAZY, optional = true)
     @MapsId
     @JoinColumn(name = "user_id", insertable = false, updatable = false)
     @ToString.Exclude

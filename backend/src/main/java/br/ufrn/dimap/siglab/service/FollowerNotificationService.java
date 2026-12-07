@@ -52,10 +52,14 @@ public class FollowerNotificationService {
     }
 
     private void send(FollowRepository.Follower follower, PostPublishedEvent event, String groupName, Set<Long> notified) {
-        if (follower == null || follower.id() == null || !notified.add(follower.id())) return;
-        if (follower.email() == null || follower.email().isBlank()) return;
-        String subject = "[SIGLab] Novo post em " + groupName + ": " + event.title();
-        email.sendEmail(follower.email(), subject, body(event, groupName, follower.name()));
+        try {
+            if (follower == null || follower.id() == null || !notified.add(follower.id())) return;
+            if (follower.email() == null || follower.email().isBlank()) return;
+            String subject = "[SIGLab] Novo post em " + groupName + ": " + event.title();
+            email.sendEmail(follower.email(), subject, body(event, groupName, follower.name()));
+        } catch (Exception ex) {
+            log.warn("Falha ao notificar seguidor {}", follower == null ? null : follower.email(), ex);
+        }
     }
 
     private boolean matches(String[] interestAreas, String postText) {

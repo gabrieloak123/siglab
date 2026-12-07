@@ -112,6 +112,7 @@ public class SocialService {
     public PostLike likePost(Long me, Long postId) {
         if (!posts.existsById(postId)) throw new ResourceNotFoundException("Post não encontrado.");
         likes.like(me, postId);
+        likes.refreshVector(me);
         return new PostLike(true, likes.count(postId));
     }
 
@@ -119,6 +120,7 @@ public class SocialService {
     public PostLike unlikePost(Long me, Long postId) {
         if (!posts.existsById(postId)) throw new ResourceNotFoundException("Post não encontrado.");
         likes.unlike(me, postId);
+        likes.refreshVector(me);
         return new PostLike(false, likes.count(postId));
     }
 }

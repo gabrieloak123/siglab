@@ -45,6 +45,8 @@ ALTER TABLE group_follows ALTER COLUMN created_at SET DEFAULT now();
 
 ALTER TABLE researcher_follows ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ;
 ALTER TABLE researcher_follows ALTER COLUMN created_at SET DEFAULT now();
+ALTER TABLE researcher_follows ADD COLUMN IF NOT EXISTS interest_areas TEXT[];
+ALTER TABLE researcher_follows ADD COLUMN IF NOT EXISTS interest_embedding vector(1024);
 
 ALTER TABLE group_follows ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ;
 ALTER TABLE group_follows ALTER COLUMN created_at SET DEFAULT now();

@@ -42,7 +42,7 @@ class FollowerNotificationServiceTest {
     }
 
     private void publisher() {
-        when(users.findById(4L)).thenReturn(Optional.of(User.builder().id(4L).name("Líder").email("lider@lab.org").build()));
+        lenient().when(users.findById(4L)).thenReturn(Optional.of(User.builder().id(4L).name("Líder").email("lider@lab.org").build()));
     }
 
     private void group() {

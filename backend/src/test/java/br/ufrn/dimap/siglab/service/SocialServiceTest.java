@@ -73,5 +73,14 @@ class SocialServiceTest {
         verify(likes).like(1L, 7L);
         verify(likes).refreshVector(1L);
     }
+
+    @Test void unlikeExistingPostRefreshesUserVector() {
+        SocialService service = service();
+        when(posts.existsById(7L)).thenReturn(true);
+        when(likes.count(7L)).thenReturn(2L);
+        assertEquals(new SocialService.PostLike(false, 2), service.unlikePost(1L, 7L));
+        verify(likes).unlike(1L, 7L);
+        verify(likes).refreshVector(1L);
+    }
     private SocialService service() { return new SocialService(users, groups, posts, vectors, follows, likes, embeddings, research, recommendation, 0.65); }
 }
