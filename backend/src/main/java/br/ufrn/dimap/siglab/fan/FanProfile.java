@@ -1,4 +1,4 @@
-package br.ufrn.dimap.siglab.research;
+package br.ufrn.dimap.siglab.fan;
 
 import br.ufrn.dimap.siglab.model.User;
 import jakarta.persistence.*;
@@ -6,13 +6,13 @@ import lombok.*;
 import org.springframework.data.domain.Persistable;
 
 @Entity
-@Table(name = "researcher_profile")
+@Table(name = "fan_profile")
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class ResearcherProfile implements Persistable<Long> {
+public class FanProfile implements Persistable<Long> {
 
     @Id
     @Column(name = "user_id")
@@ -25,14 +25,14 @@ public class ResearcherProfile implements Persistable<Long> {
     @EqualsAndHashCode.Exclude
     private User user;
 
-    @Column(name = "interest_areas")
-    private String[] interestAreas;
+    @Column(name = "favorite_team", nullable = false)
+    private String favoriteTeam;
 
-    @Column(name = "author_id", unique = true)
-    private String authorId;
+    @Column(name = "followed_teams")
+    private String[] followedTeams;
 
-    @Column(name = "orcid", unique = true)
-    private String orcid;
+    @Column(name = "followed_leagues")
+    private String[] followedLeagues;
 
     @Builder.Default
     @Transient
@@ -40,17 +40,11 @@ public class ResearcherProfile implements Persistable<Long> {
 
     @PostLoad
     @PrePersist
-    void markNotNew() {
-        this.isNew = false;
-    }
+    void markNotNew() { this.isNew = false; }
 
     @Override
-    public Long getId() {
-        return userId;
-    }
+    public Long getId() { return userId; }
 
     @Override
-    public boolean isNew() {
-        return isNew;
-    }
+    public boolean isNew() { return isNew; }
 }

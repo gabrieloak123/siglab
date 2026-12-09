@@ -7,38 +7,22 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 /**
- * DTO que representa as informações de um membro integrante de um grupo de pesquisa,
+ * DTO que representa as informações de um membro integrante de um grupo,
  * incluindo o indicador de liderança.
- *
  */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
 public class GroupMemberDTO {
-    /**
-     * Identificador do usuário.
-     */
     private Long id;
-
-    /**
-     * E-mail do usuário.
-     */
     private String email;
-
-    /**
-     * Nome do usuário.
-     */
     private String name;
-
-    /**
-     * Áreas de interesse do usuário.
-     */
-    private String[] interest_areas;
-
-    /**
-     * Indica se o usuário é líder do grupo de pesquisa.
-     */
+    private String favoriteTeam;
+    @JsonProperty("followed_teams")
+    private String[] followedTeams;
+    @JsonProperty("followed_leagues")
+    private String[] followedLeagues;
     @JsonProperty("isLeader")
     private boolean isLeader;
 }

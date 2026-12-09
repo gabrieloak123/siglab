@@ -1,7 +1,7 @@
 package br.ufrn.dimap.siglab.service;
 
 import br.ufrn.dimap.siglab.repository.FollowRepository;
-import br.ufrn.dimap.siglab.repository.ResearchGroupRepository;
+import br.ufrn.dimap.siglab.repository.FanGroupRepository;
 import br.ufrn.dimap.siglab.repository.UserRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -21,12 +21,12 @@ public class FollowerNotificationService {
     private static final double MATCH_THRESHOLD = 0.12;
 
     private final FollowRepository follows;
-    private final ResearchGroupRepository groups;
+    private final FanGroupRepository groups;
     private final UserRepository users;
     private final EmailService email;
     private final String appBaseUrl;
 
-    public FollowerNotificationService(FollowRepository follows, ResearchGroupRepository groups, UserRepository users,
+    public FollowerNotificationService(FollowRepository follows, FanGroupRepository groups, UserRepository users,
                                        EmailService email,
                                        @Value("${app.frontend-base-url:http://localhost:3000}") String appBaseUrl) {
         this.follows = follows; this.groups = groups; this.users = users; this.email = email; this.appBaseUrl = appBaseUrl;
@@ -44,7 +44,7 @@ public class FollowerNotificationService {
                 send(follower, event, groupName, notified);
             }
             for (FollowRepository.Follower follower : follows.userFollowers(event.publisherUserId())) {
-                if (matches(follower.interestAreas(), postText)) send(follower, event, groupName, notified);
+                if (matches(follower.topics(), postText)) send(follower, event, groupName, notified);
             }
         } catch (Exception ex) {
             log.warn("Falha ao notificar seguidores do post {}", event.postId(), ex);

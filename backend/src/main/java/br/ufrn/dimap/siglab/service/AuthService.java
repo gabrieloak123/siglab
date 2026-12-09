@@ -6,11 +6,11 @@ import br.ufrn.dimap.siglab.dto.RegistrationRequest;
 import br.ufrn.dimap.siglab.exception.AccessDeniedException;
 import br.ufrn.dimap.siglab.exception.AuthenticationRequiredException;
 import br.ufrn.dimap.siglab.exception.ConflictException;
+import br.ufrn.dimap.siglab.fan.FanProfileDefinition;
 import br.ufrn.dimap.siglab.framework.profile.UserProfileRegistry;
 import br.ufrn.dimap.siglab.integration.GoogleIdentityProvider;
 import br.ufrn.dimap.siglab.model.User;
 import br.ufrn.dimap.siglab.repository.UserRepository;
-import br.ufrn.dimap.siglab.research.ResearchProfileDefinition;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -35,17 +35,16 @@ public class AuthService {
     }
 
     public User register(RegistrationRequest request) {
-        if (request.authorId() != null && !request.authorId().isBlank())
-            throw new IllegalArgumentException("Vincule o ORCID antes de informar o author_id.");
-
         User user = userService.save(User.builder()
                 .name(request.name().trim())
                 .email(request.email().trim())
                 .password(request.password())
                 .build());
 
-        profiles.require(ResearchProfileDefinition.KEY).write(user.getId(), Map.of(
-                "interest_areas", request.interestAreas() == null ? new String[0] : request.interestAreas()));
+        profiles.require(FanProfileDefinition.KEY).write(user.getId(), Map.of(
+                "favorite_team", request.favoriteTeam(),
+                "followed_teams", request.followedTeams() == null ? new String[0] : request.followedTeams(),
+                "followed_leagues", request.followedLeagues() == null ? new String[0] : request.followedLeagues()));
         return user;
     }
 
@@ -62,8 +61,8 @@ public class AuthService {
         return users.findByGoogleSubject(identity.subject()).orElseGet(() -> {
             if (users.existsByEmailIgnoreCase(identity.email()))
                 throw new ConflictException("Já existe uma conta com este e-mail. Entre com senha antes de vincular Google.");
-            if (request.authorId() != null && !request.authorId().isBlank())
-                throw new IllegalArgumentException("Vincule o ORCID antes de informar o author_id.");
+            String favoriteTeam = request.favoriteTeam() == null || request.favoriteTeam().isBlank()
+                    ? "Não informado" : request.favoriteTeam().trim();
             String level = identity.hostedDomain() == null || identity.hostedDomain().isBlank()
                     ? "NAO_VERIFICADO" : "INSTITUCIONAL";
 
@@ -76,8 +75,10 @@ public class AuthService {
                     .verificationLevel(level)
                     .build());
 
-            profiles.require(ResearchProfileDefinition.KEY).write(created.getId(), Map.of(
-                    "interest_areas", request.interestAreas() == null ? new String[0] : request.interestAreas()));
+            profiles.require(FanProfileDefinition.KEY).write(created.getId(), Map.of(
+                    "favorite_team", favoriteTeam,
+                    "followed_teams", request.followedTeams() == null ? new String[0] : request.followedTeams(),
+                    "followed_leagues", request.followedLeagues() == null ? new String[0] : request.followedLeagues()));
             return created;
         });
     }
@@ -98,8 +99,7 @@ public class AuthService {
         });
         current.setGoogleSubject(identity.subject());
         current.setInstitutionalDomain(identity.hostedDomain());
-        if (!"ORCID".equals(current.getVerificationLevel())
-                && identity.hostedDomain() != null && !identity.hostedDomain().isBlank())
+        if (identity.hostedDomain() != null && !identity.hostedDomain().isBlank())
             current.setVerificationLevel("INSTITUCIONAL");
         return users.save(current);
     }

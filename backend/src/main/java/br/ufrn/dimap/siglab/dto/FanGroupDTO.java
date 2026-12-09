@@ -14,7 +14,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class ResearchGroupDTO {
+public class FanGroupDTO {
 
     /**
      * Identificador em texto do grupo de pesquisa.
@@ -31,5 +31,5 @@ public class ResearchGroupDTO {
     /**
      * Array de áreas/linhas de pesquisa do grupo.
      */
-    private String[] research_fields;
+    private String[] topics;
 }

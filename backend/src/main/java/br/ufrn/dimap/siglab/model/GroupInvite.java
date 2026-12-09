@@ -6,7 +6,7 @@ import lombok.*;
 import java.time.LocalDateTime;
 
 /**
- * Entidade que representa um Token/Hash de convite para um {@link ResearchGroup}.
+ * Entidade que representa um Token/Hash de convite para um {@link FanGroup}.
  * <p>
  * Gerado exclusivamente por líderes do grupo de pesquisa para permitir o ingresso controlado
  * de novos membros.

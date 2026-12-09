@@ -60,7 +60,7 @@ public class GlobalExceptionHandler {
                 .message(ex.getMessage()).path(request.getRequestURI()).build());
     }
 
-    @ExceptionHandler({InvalidInterestAreasException.class, InvalidConferenceSearchException.class})
+    @ExceptionHandler({InvalidInterestAreasException.class})
     public ResponseEntity<ErrorResponseDTO> handleDomainValidation(RuntimeException ex, HttpServletRequest request) {
         return ResponseEntity.badRequest().body(ErrorResponseDTO.builder()
                 .timestamp(LocalDateTime.now()).status(400).error("Bad Request")

@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/research-groups/{groupId}/posts")
+@RequestMapping("/api/fan-groups/{groupId}/posts")
 public class PostController {
     private final PostService posts;
     private final SessionUser sessionUser;

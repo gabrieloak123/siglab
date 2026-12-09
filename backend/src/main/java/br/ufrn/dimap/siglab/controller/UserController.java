@@ -5,8 +5,8 @@ import br.ufrn.dimap.siglab.dto.UpdateUserRequest;
 import br.ufrn.dimap.siglab.exception.AccessDeniedException;
 import br.ufrn.dimap.siglab.exception.ResourceNotFoundException;
 import br.ufrn.dimap.siglab.model.User;
-import br.ufrn.dimap.siglab.research.ResearchUserResponse;
-import br.ufrn.dimap.siglab.research.ResearchUserViewAssembler;
+import br.ufrn.dimap.siglab.fan.FanUserResponse;
+import br.ufrn.dimap.siglab.fan.FanUserViewAssembler;
 import br.ufrn.dimap.siglab.service.AuthService;
 import br.ufrn.dimap.siglab.service.SessionUser;
 import br.ufrn.dimap.siglab.service.UserService;
@@ -26,10 +26,10 @@ public class UserController {
     private final UserService userService;
     private final SessionUser sessionUser;
     private final AuthService authService;
-    private final ResearchUserViewAssembler researchUsers;
+    private final FanUserViewAssembler researchUsers;
 
     public UserController(UserService userService, SessionUser sessionUser, AuthService authService,
-                          ResearchUserViewAssembler researchUsers) {
+                          FanUserViewAssembler researchUsers) {
         this.userService = userService;
         this.sessionUser = sessionUser;
         this.authService = authService;
@@ -37,12 +37,12 @@ public class UserController {
     }
 
     @GetMapping
-    public ResponseEntity<List<ResearchUserResponse>> getAllUsers() {
+    public ResponseEntity<List<FanUserResponse>> getAllUsers() {
         return ResponseEntity.ok(userService.findAll().stream().map(researchUsers::toResponse).toList());
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<ResearchUserResponse> getUserById(@PathVariable Long id) {
+    public ResponseEntity<FanUserResponse> getUserById(@PathVariable Long id) {
         return userService.findById(id)
                 .map(researchUsers::toResponse)
                 .map(ResponseEntity::ok)
@@ -50,13 +50,13 @@ public class UserController {
     }
 
     @PostMapping
-    public ResponseEntity<ResearchUserResponse> createUser(@Valid @RequestBody RegistrationRequest request) {
+    public ResponseEntity<FanUserResponse> createUser(@Valid @RequestBody RegistrationRequest request) {
         User createdUser = authService.register(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(researchUsers.toResponse(createdUser));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<ResearchUserResponse> updateUser(@PathVariable Long id, @Valid @RequestBody UpdateUserRequest userDetails, HttpServletRequest request) {
+    public ResponseEntity<FanUserResponse> updateUser(@PathVariable Long id, @Valid @RequestBody UpdateUserRequest userDetails, HttpServletRequest request) {
         if (!sessionUser.require(request).getId().equals(id))
             throw new AccessDeniedException("Só é possível editar o próprio perfil.");
         User updatedUser = userService.update(id, userDetails);

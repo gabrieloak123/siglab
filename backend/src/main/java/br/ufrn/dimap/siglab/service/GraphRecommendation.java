@@ -21,13 +21,13 @@ public class GraphRecommendation implements SocialRecommendation {
             WITH eligible AS (%s),
             paths AS (
                 SELECT next_follow.followed_id AS candidate_id
-                FROM researcher_follows direct_follow
-                JOIN researcher_follows next_follow ON next_follow.follower_id = direct_follow.followed_id
+                FROM user_follows direct_follow
+                JOIN user_follows next_follow ON next_follow.follower_id = direct_follow.followed_id
                 WHERE direct_follow.follower_id = :userId
                 UNION ALL
                 SELECT member.user_id
-                FROM user_research_group mine
-                JOIN user_research_group member ON member.group_id = mine.group_id
+                FROM user_fan_group mine
+                JOIN user_fan_group member ON member.group_id = mine.group_id
                 WHERE mine.user_id = :userId
             ),
             scores AS (
@@ -36,7 +36,7 @@ public class GraphRecommendation implements SocialRecommendation {
             SELECT candidate.id FROM eligible candidate
             LEFT JOIN scores ON scores.candidate_id = candidate.id
             ORDER BY COALESCE(scores.score, 0) DESC,
-                (SELECT count(*) FROM researcher_follows f
+                (SELECT count(*) FROM user_follows f
                  WHERE f.followed_id = candidate.id
                    AND f.created_at >= now() - interval '30 days') DESC,
                 candidate.id ASC
@@ -50,8 +50,8 @@ public class GraphRecommendation implements SocialRecommendation {
             WITH eligible AS (%s),
             scores AS (
                 SELECT member.group_id, count(*) AS score
-                FROM researcher_follows f
-                JOIN user_research_group member ON member.user_id = f.followed_id
+                FROM user_follows f
+                JOIN user_fan_group member ON member.user_id = f.followed_id
                 WHERE f.follower_id = :userId
                 GROUP BY member.group_id
             )
@@ -74,12 +74,12 @@ public class GraphRecommendation implements SocialRecommendation {
                 SELECT p.id AS post_id
                 FROM eligible p
                 JOIN post_likes l ON l.post_id = p.id
-                JOIN researcher_follows f ON f.followed_id = l.user_id
+                JOIN user_follows f ON f.followed_id = l.user_id
                 WHERE f.follower_id = :userId
                 UNION ALL
                 SELECT p.id
                 FROM eligible p
-                JOIN researcher_follows f ON f.followed_id = p.publisher_user_id
+                JOIN user_follows f ON f.followed_id = p.publisher_user_id
                 WHERE f.follower_id = :userId
                 UNION ALL
                 SELECT p.id

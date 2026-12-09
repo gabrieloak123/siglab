@@ -1,6 +1,6 @@
 package br.ufrn.dimap.siglab.model;
 
-import br.ufrn.dimap.siglab.research.ResearchMembership;
+import br.ufrn.dimap.siglab.fan.FanMembership;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
@@ -9,17 +9,14 @@ import lombok.*;
 import java.util.List;
 import java.util.Objects;
 
-/**
- * Entidade que representa um Grupo de Pesquisa no sistema SIGLab.
- */
 @Entity
-@Table(name = "research_group")
+@Table(name = "fan_group")
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class ResearchGroup {
+public class FanGroup {
 
     @Id
     @Column(name = "group_id", nullable = false, unique = true)
@@ -29,14 +26,14 @@ public class ResearchGroup {
     @Column(name = "name", nullable = false)
     private String name;
 
-    @Column(name = "research_fields")
-    private String[] research_fields;
+    @Column(name = "topics")
+    private String[] topics;
 
-    @OneToMany(mappedBy = "researchGroup", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OneToMany(mappedBy = "fanGroup", cascade = CascadeType.ALL, orphanRemoval = true)
     @ToString.Exclude
     @EqualsAndHashCode.Exclude
     @JsonIgnore
-    private List<ResearchMembership> memberships;
+    private List<FanMembership> memberships;
 
     @Transient
     @JsonIgnore
@@ -52,22 +49,13 @@ public class ResearchGroup {
     }
 
     @JsonIgnore
-    public String[] getResearchFields() {
-        return research_fields;
-    }
-
-    public void setResearchFields(String[] researchFields) {
-        this.research_fields = researchFields;
-    }
-
-    @JsonIgnore
     public User[] getMembers() {
         if (members != null) {
             return members;
         }
         if (memberships != null) {
             return memberships.stream()
-                    .map(ResearchMembership::getUser)
+                    .map(FanMembership::getUser)
                     .filter(Objects::nonNull)
                     .toArray(User[]::new);
         }

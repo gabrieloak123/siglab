@@ -1,7 +1,7 @@
 package br.ufrn.dimap.siglab.controller;
 
 import br.ufrn.dimap.siglab.exception.AccessDeniedException;
-import br.ufrn.dimap.siglab.research.ResearchProfileDefinition;
+import br.ufrn.dimap.siglab.fan.FanProfileDefinition;
 import br.ufrn.dimap.siglab.service.GroupDashboardDefinition;
 import br.ufrn.dimap.siglab.service.SessionUser;
 import br.ufrn.dimap.siglab.service.SiglabDashboardConfiguration;
@@ -14,12 +14,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class GroupDashboardController {
 
     private final SessionUser sessionUser;
-    private final ResearchProfileDefinition research;
+    private final FanProfileDefinition research;
     private final GroupDashboardDefinition<SiglabDashboardConfiguration.Context> dashboard;
 
     public GroupDashboardController(
             SessionUser sessionUser,
-            ResearchProfileDefinition research,
+            FanProfileDefinition research,
             GroupDashboardDefinition<SiglabDashboardConfiguration.Context> dashboard
     ) {
         this.sessionUser = sessionUser;
@@ -27,7 +27,7 @@ public class GroupDashboardController {
         this.dashboard = dashboard;
     }
 
-    @GetMapping("/api/research-groups/{groupId}/dashboard")
+    @GetMapping("/api/fan-groups/{groupId}/dashboard")
     public GroupDashboardDefinition.Dashboard getDashboard(
             @PathVariable("groupId") String groupId,
             HttpServletRequest request

@@ -5,10 +5,10 @@ import br.ufrn.dimap.siglab.integration.KeywordExtractor;
 import br.ufrn.dimap.siglab.model.Post;
 import br.ufrn.dimap.siglab.repository.PostLikeRepository;
 import br.ufrn.dimap.siglab.repository.PostRepository;
-import br.ufrn.dimap.siglab.repository.ResearchGroupRepository;
+import br.ufrn.dimap.siglab.repository.FanGroupRepository;
 import br.ufrn.dimap.siglab.repository.UserRepository;
 import br.ufrn.dimap.siglab.repository.VectorRepository;
-import br.ufrn.dimap.siglab.research.ResearchProfileDefinition;
+import br.ufrn.dimap.siglab.fan.FanProfileDefinition;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -26,19 +26,19 @@ public class IndexingQueue {
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transaction;
     private final UserRepository users;
-    private final ResearchGroupRepository groups;
+    private final FanGroupRepository groups;
     private final PostRepository posts;
     private final VectorRepository vectors;
     private final EmbeddingProvider embeddings;
     private final KeywordExtractor keywords;
     private final PostLikeRepository likes;
-    private final ResearchProfileDefinition research;
+    private final FanProfileDefinition research;
     private final boolean indexingEnabled;
 
     public IndexingQueue(JdbcTemplate jdbc, TransactionTemplate transaction, UserRepository users,
-                         ResearchGroupRepository groups, PostRepository posts, VectorRepository vectors,
+                         FanGroupRepository groups, PostRepository posts, VectorRepository vectors,
                          EmbeddingProvider embeddings, KeywordExtractor keywords,
-                         PostLikeRepository likes, ResearchProfileDefinition research,
+                         PostLikeRepository likes, FanProfileDefinition research,
                          @Value("${INDEXING_ENABLED:true}") boolean indexingEnabled) {
         this.jdbc = jdbc; this.transaction = transaction; this.users = users; this.groups = groups;
         this.posts = posts; this.vectors = vectors; this.embeddings = embeddings; this.keywords = keywords; this.likes = likes;
@@ -75,13 +75,13 @@ public class IndexingQueue {
             INSERT INTO indexing_jobs(entity_type, entity_id)
             SELECT 'USER', u.id::text FROM users u LEFT JOIN user_vectors v ON v.user_id=u.id
             WHERE v.user_id IS NULL AND EXISTS (
-              SELECT 1 FROM researcher_profile p WHERE p.user_id=u.id AND cardinality(p.interest_areas)=3
+              SELECT 1 FROM fan_profile p WHERE p.user_id=u.id AND p.favorite_team IS NOT NULL
             ) ON CONFLICT DO NOTHING
             """);
         jdbc.update("""
             INSERT INTO indexing_jobs(entity_type, entity_id)
-            SELECT 'GROUP', g.group_id FROM research_group g LEFT JOIN group_vectors v ON v.group_id=g.group_id
-            WHERE v.group_id IS NULL AND cardinality(g.research_fields)=3 ON CONFLICT DO NOTHING
+            SELECT 'GROUP', g.group_id FROM fan_group g LEFT JOIN group_vectors v ON v.group_id=g.group_id
+            WHERE v.group_id IS NULL AND cardinality(g.topics)=3 ON CONFLICT DO NOTHING
             """);
         jdbc.update("""
             INSERT INTO indexing_jobs(entity_type, entity_id)
@@ -123,14 +123,20 @@ public class IndexingQueue {
     private Prepared prepare(Job job) {
         return switch (job.type()) {
             case "USER" -> users.findById(Long.valueOf(job.id())).map(user -> {
-                String[] areas = (String[]) research.read(user.getId())
-                        .map(p -> p.attributes().get("interest_areas")).orElse(new String[0]);
-                String text = String.join(", ", areas == null ? new String[0] : areas).trim();
-                if (text.isBlank()) return null;
-                return new Prepared(embeddings.embed(text), null);
+                var snap = research.read(user.getId()).orElse(null);
+                if (snap == null) return null;
+                java.util.LinkedHashSet<String> parts = new java.util.LinkedHashSet<>();
+                Object fav = snap.attributes().get("favorite_team");
+                if (fav != null && !fav.toString().isBlank()) parts.add(fav.toString().trim());
+                String[] teams = (String[]) snap.attributes().get("followed_teams");
+                if (teams != null) for (String t : teams) if (t != null && !t.isBlank()) parts.add(t.trim());
+                String[] leagues = (String[]) snap.attributes().get("followed_leagues");
+                if (leagues != null) for (String l : leagues) if (l != null && !l.isBlank()) parts.add(l.trim());
+                if (parts.isEmpty()) return null;
+                return new Prepared(embeddings.embed(String.join(", ", parts)), null);
             }).orElse(null);
             case "GROUP" -> groups.findById(job.id())
-                    .map(group -> new Prepared(embeddings.embed(String.join(", ", group.getResearch_fields())), null)).orElse(null);
+                    .map(group -> new Prepared(embeddings.embed(String.join(", ", group.getTopics())), null)).orElse(null);
             case "POST" -> posts.findById(Long.valueOf(job.id())).map(this::preparePost).orElse(null);
             default -> throw new IllegalArgumentException("Tipo de indexação inválido.");
         };

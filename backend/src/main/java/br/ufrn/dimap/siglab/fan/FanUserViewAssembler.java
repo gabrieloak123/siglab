@@ -1,4 +1,4 @@
-package br.ufrn.dimap.siglab.research;
+package br.ufrn.dimap.siglab.fan;
 
 import br.ufrn.dimap.siglab.framework.profile.MembershipSnapshot;
 import br.ufrn.dimap.siglab.framework.profile.ProfileSnapshot;
@@ -10,27 +10,27 @@ import java.util.Map;
 
 @Component
 @RequiredArgsConstructor
-public class ResearchUserViewAssembler {
+public class FanUserViewAssembler {
 
-    private final ResearchProfileDefinition research;
+    private final FanProfileDefinition fanProfile;
 
-    public ResearchUserResponse toResponse(User user) {
-        ProfileSnapshot profile = research.read(user.getId())
+    public FanUserResponse toResponse(User user) {
+        ProfileSnapshot profile = fanProfile.read(user.getId())
                 .orElseGet(() -> ProfileSnapshot.empty(user.getId()));
         Map<String, Object> attrs = profile.attributes();
 
-        String[] groups = research.membershipsOf(user.getId()).stream()
+        String[] groups = fanProfile.membershipsOf(user.getId()).stream()
                 .map(MembershipSnapshot::scopeId)
                 .sorted()
                 .toArray(String[]::new);
 
-        return new ResearchUserResponse(
+        return new FanUserResponse(
                 user.getId(),
                 user.getEmail(),
                 user.getName(),
-                (String[]) attrs.getOrDefault("interest_areas", new String[0]),
-                (String) attrs.get("authorId"),
-                (String) attrs.get("orcid"),
+                (String) attrs.get("favorite_team"),
+                (String[]) attrs.getOrDefault("followed_teams", new String[0]),
+                (String[]) attrs.getOrDefault("followed_leagues", new String[0]),
                 user.getVerificationLevel(),
                 user.getInstitutionalDomain(),
                 groups);

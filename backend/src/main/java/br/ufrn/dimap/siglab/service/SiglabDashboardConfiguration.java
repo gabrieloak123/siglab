@@ -1,20 +1,15 @@
 package br.ufrn.dimap.siglab.service;
 
-import br.ufrn.dimap.siglab.model.Coluna;
+import br.ufrn.dimap.siglab.fan.FanMembershipRepository;
+import br.ufrn.dimap.siglab.fan.FanProfileDefinition;
 import br.ufrn.dimap.siglab.model.GroupMetric;
 import br.ufrn.dimap.siglab.model.Post;
-import br.ufrn.dimap.siglab.model.Tarefa;
 import br.ufrn.dimap.siglab.model.User;
-import br.ufrn.dimap.siglab.repository.ColunaRepository;
 import br.ufrn.dimap.siglab.repository.PostRepository;
-import br.ufrn.dimap.siglab.repository.TarefaRepository;
-import br.ufrn.dimap.siglab.research.ResearchMembershipRepository;
-import br.ufrn.dimap.siglab.research.ResearchProfileDefinition;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -27,22 +22,15 @@ public class SiglabDashboardConfiguration {
 
     @Bean
     GroupDashboardDefinition<Context> siglabDashboard(
-            ResearchMembershipRepository memberships,
-            ResearchProfileDefinition research,
-            ColunaRepository columns,
-            TarefaRepository tasks, PostRepository posts
+            FanMembershipRepository memberships,
+            FanProfileDefinition fanProfile,
+            PostRepository posts
     ) {
         return new GroupDashboardDefinition<>(
-                groupId -> loadContext(groupId, memberships, research, columns, tasks, posts),
+                groupId -> loadContext(groupId, memberships, fanProfile, posts),
                 List.of(
                         new GroupMetric<>("members", "Total de membros",
                                 context -> new GroupMetric.Total(context.memberCount())),
-                        new GroupMetric<>("tasks", "Total de tarefas",
-                                context -> new GroupMetric.Total(context.taskCount())),
-                        new GroupMetric<>("tasks-by-column", "Tarefas por coluna",
-                                context -> new GroupMetric.Breakdown(context.tasksByColumn())),
-                        new GroupMetric<>("members-by-completed-tasks", "Membros com mais tarefas concluídas",
-                                context -> new GroupMetric.Breakdown(context.membersByCompletedTasks())),
                         new GroupMetric<>("posts-by-type", "Posts por tipo",
                                 context -> new GroupMetric.Breakdown(context.postsByType())),
                         new GroupMetric<>("post-tags-cloud", "Tags dos posts",
@@ -55,56 +43,30 @@ public class SiglabDashboardConfiguration {
 
     private Context loadContext(
             String groupId,
-            ResearchMembershipRepository memberships,
-            ResearchProfileDefinition research,
-            ColunaRepository columns,
-            TarefaRepository tasks, PostRepository posts
+            FanMembershipRepository memberships,
+            FanProfileDefinition fanProfile,
+            PostRepository posts
     ) {
         List<User> members = memberships.findUsersByGroupId(groupId);
-        List<Coluna> groupColumns = columns.findByIdGrupoPesquisaOrderByOrdemAsc(groupId);
-        List<Tarefa> groupTasks = tasks.findByIdGrupo(groupId);
-        Map<Long, Long> countsByColumn = groupTasks.stream()
-                .collect(Collectors.groupingBy(Tarefa::getIdColuna, Collectors.counting()));
-
-        List<GroupMetric.Item> tasksByColumn =
-                groupColumns.stream()
-                        .map(column -> new GroupMetric.Item(
-                                column.getId().toString(),
-                                column.getNome(),
-                                countsByColumn.getOrDefault(column.getId(), 0L)))
-                        .toList();
-
         List<Post> groupPosts = posts.findByGroupIdOrderByCreatedAtDesc(groupId);
-        return new Context(members.size(), groupTasks.size(), tasksByColumn,
-                rankMembers(members, groupColumns, groupTasks),
+        return new Context(
+                members.size(),
                 countPostsByType(groupPosts),
                 countTerms(groupPosts.stream().map(Post::getTags)),
-                countTerms(members.stream().map(u -> (String[]) research.read(u.getId())
-                        .map(p -> p.attributes().get("interest_areas")).orElse(null))));
+                countTerms(members.stream().flatMap(u -> profileTopics(fanProfile, u.getId()))));
     }
 
-    private List<GroupMetric.Item> rankMembers(
-            List<User> members, List<Coluna> columns, List<Tarefa> tasks
-    ) {
-        var completedColumnIds = columns.stream()
-                .filter(column -> "Concluído".equals(column.getNome()))
-                .map(Coluna::getId)
-                .collect(Collectors.toSet());
-
-        var completedByMember = tasks.stream()
-                .filter(task -> completedColumnIds.contains(task.getIdColuna()))
-                .map(Tarefa::getIdAtribuidoA)
-                .filter(Objects::nonNull)
-                .collect(Collectors.groupingBy(id -> id, Collectors.counting()));
-
-        return members.stream()
-                .filter(member -> completedByMember.containsKey(member.getId()))
-                .map(member -> new GroupMetric.Item(member.getId().toString(),
-                        member.getName(), completedByMember.get(member.getId())))
-                .sorted(Comparator.comparingLong(GroupMetric.Item::value).reversed()
-                        .thenComparing(GroupMetric.Item::label)
-                        .thenComparing(GroupMetric.Item::id))
-                .toList();
+    private Stream<String[]> profileTopics(FanProfileDefinition fanProfile, Long userId) {
+        var snap = fanProfile.read(userId).orElse(null);
+        if (snap == null) return Stream.<String[]>empty();
+        java.util.LinkedHashSet<String> out = new java.util.LinkedHashSet<>();
+        Object fav = snap.attributes().get("favorite_team");
+        if (fav != null && !fav.toString().isBlank()) out.add(fav.toString().trim());
+        String[] teams = (String[]) snap.attributes().get("followed_teams");
+        if (teams != null) for (String s : teams) if (s != null && !s.isBlank()) out.add(s.trim());
+        String[] leagues = (String[]) snap.attributes().get("followed_leagues");
+        if (leagues != null) for (String s : leagues) if (s != null && !s.isBlank()) out.add(s.trim());
+        return out.isEmpty() ? Stream.<String[]>empty() : Stream.<String[]>of(out.toArray(new String[0]));
     }
 
     private List<GroupMetric.Item> countPostsByType(List<Post> posts) {
@@ -133,8 +95,7 @@ public class SiglabDashboardConfiguration {
     }
 
     public record Context(
-            long memberCount, long taskCount, List<GroupMetric.Item> tasksByColumn,
-            List<GroupMetric.Item> membersByCompletedTasks,
+            long memberCount,
             List<GroupMetric.Item> postsByType,
             List<GroupMetric.Item> postTags,
             List<GroupMetric.Item> memberInterests

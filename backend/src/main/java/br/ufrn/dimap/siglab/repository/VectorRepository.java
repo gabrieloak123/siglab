@@ -48,7 +48,7 @@ public class VectorRepository {
         return jdbc.queryForList("SELECT u.id FROM users u LEFT JOIN user_vectors v ON v.user_id=u.id WHERE v.user_id IS NULL", Long.class);
     }
     public List<String> missingGroups() {
-        return jdbc.queryForList("SELECT g.group_id FROM research_group g LEFT JOIN group_vectors v ON v.group_id=g.group_id WHERE v.group_id IS NULL", String.class);
+        return jdbc.queryForList("SELECT g.group_id FROM fan_group g LEFT JOIN group_vectors v ON v.group_id=g.group_id WHERE v.group_id IS NULL", String.class);
     }
     public List<Long> missingPosts() {
         return jdbc.queryForList("SELECT p.id FROM posts p LEFT JOIN post_vectors v ON v.post_id=p.id WHERE v.post_id IS NULL", Long.class);
@@ -65,12 +65,12 @@ public class VectorRepository {
             SELECT type, id FROM (
               SELECT 'user' AS type, u.id::text AS id, v.embedding <=> mine.embedding AS distance
               FROM users u JOIN user_vectors v ON v.user_id=u.id JOIN %s ON mine.user_id=? AND mine.embedding IS NOT NULL
-              WHERE u.id<>? AND NOT EXISTS(SELECT 1 FROM researcher_follows f WHERE f.follower_id=? AND f.followed_id=u.id)
+              WHERE u.id<>? AND NOT EXISTS(SELECT 1 FROM user_follows f WHERE f.follower_id=? AND f.followed_id=u.id)
               UNION ALL
               SELECT 'group', g.group_id, v.embedding <=> mine.embedding AS distance
-              FROM research_group g JOIN group_vectors v ON v.group_id=g.group_id JOIN %s ON mine.user_id=? AND mine.embedding IS NOT NULL
+              FROM fan_group g JOIN group_vectors v ON v.group_id=g.group_id JOIN %s ON mine.user_id=? AND mine.embedding IS NOT NULL
               WHERE NOT EXISTS(SELECT 1 FROM group_follows f WHERE f.follower_id=? AND f.group_id=g.group_id)
-                AND NOT EXISTS(SELECT 1 FROM user_research_group member
+                AND NOT EXISTS(SELECT 1 FROM user_fan_group member
                                WHERE member.group_id=g.group_id AND member.user_id=?)
             ) candidates ORDER BY distance, type, id LIMIT 3
             """.formatted(PROFILE, PROFILE), (rs, row) -> new Suggestion(rs.getString("type"), rs.getString("id")),
@@ -85,8 +85,8 @@ public class VectorRepository {
             WHERE ? = false OR (
               (v.embedding <=> mine.embedding) <= ? AND
               (EXISTS(SELECT 1 FROM group_follows f WHERE f.follower_id=? AND f.group_id=p.group_id)
-               OR EXISTS(SELECT 1 FROM researcher_follows f WHERE f.follower_id=? AND f.followed_id=p.publisher_user_id
-                          AND (f.interest_embedding IS NULL OR (v.embedding <=> f.interest_embedding) <= ?)))
+               OR EXISTS(SELECT 1 FROM user_follows f WHERE f.follower_id=? AND f.followed_id=p.publisher_user_id
+                          AND (f.follow_embedding IS NULL OR (v.embedding <=> f.follow_embedding) <= ?)))
             )
             ORDER BY v.embedding <=> mine.embedding, p.created_at DESC, p.id DESC
             """.formatted(PROFILE), Long.class, userId, followedOnly, maxFollowedDistance,

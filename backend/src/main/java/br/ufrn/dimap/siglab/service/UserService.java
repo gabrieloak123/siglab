@@ -4,10 +4,10 @@ import br.ufrn.dimap.siglab.dto.UpdateUserRequest;
 import br.ufrn.dimap.siglab.exception.AccessDeniedException;
 import br.ufrn.dimap.siglab.exception.ConflictException;
 import br.ufrn.dimap.siglab.exception.ResourceNotFoundException;
+import br.ufrn.dimap.siglab.fan.FanProfileDefinition;
 import br.ufrn.dimap.siglab.framework.profile.UserProfileRegistry;
 import br.ufrn.dimap.siglab.model.User;
 import br.ufrn.dimap.siglab.repository.UserRepository;
-import br.ufrn.dimap.siglab.research.ResearchProfileDefinition;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -79,9 +79,10 @@ public class UserService {
             }
             User saved = userRepository.save(user);
 
-            profiles.require(ResearchProfileDefinition.KEY).write(id, Map.of(
-                    "interest_areas", userDetails.interestAreas() == null ? new String[0] : userDetails.interestAreas(),
-                    "authorId", userDetails.authorId() == null ? "" : userDetails.authorId()));
+            profiles.require(FanProfileDefinition.KEY).write(id, Map.of(
+                    "favorite_team", userDetails.favoriteTeam(),
+                    "followed_teams", userDetails.followedTeams() == null ? new String[0] : userDetails.followedTeams(),
+                    "followed_leagues", userDetails.followedLeagues() == null ? new String[0] : userDetails.followedLeagues()));
 
             indexing.enqueue("USER", saved.getId().toString());
             return saved;

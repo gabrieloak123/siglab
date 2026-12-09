@@ -3,10 +3,10 @@ package br.ufrn.dimap.siglab.service;
 import br.ufrn.dimap.siglab.dto.PostLikeDTO;
 import br.ufrn.dimap.siglab.exception.AccessDeniedException;
 import br.ufrn.dimap.siglab.exception.ResourceNotFoundException;
+import br.ufrn.dimap.siglab.fan.FanProfileDefinition;
 import br.ufrn.dimap.siglab.model.Post;
 import br.ufrn.dimap.siglab.model.User;
 import br.ufrn.dimap.siglab.repository.*;
-import br.ufrn.dimap.siglab.research.ResearchProfileDefinition;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,21 +16,19 @@ import java.util.*;
 @Service
 public class PostService {
     private final PostRepository posts;
-    private final ResearchGroupRepository groups;
+    private final FanGroupRepository groups;
     private final UserRepository users;
     private final IndexingQueue indexing;
     private final PostLikeRepository likes;
     private final ApplicationEventPublisher events;
-    private final InterestService interests;
-    private final ResearchProfileDefinition research;
+    private final FanProfileDefinition fanProfile;
 
-    public PostService(PostRepository posts, ResearchGroupRepository groups, UserRepository users,
+    public PostService(PostRepository posts, FanGroupRepository groups, UserRepository users,
                        IndexingQueue indexing, PostLikeRepository likes,
-                       ApplicationEventPublisher events, InterestService interests,
-                       ResearchProfileDefinition research) {
+                       ApplicationEventPublisher events, FanProfileDefinition fanProfile) {
         this.posts = posts; this.groups = groups; this.users = users;
-        this.indexing = indexing; this.likes = likes; this.events = events; this.interests = interests;
-        this.research = research;
+        this.indexing = indexing; this.likes = likes; this.events = events;
+        this.fanProfile = fanProfile;
     }
 
     @Transactional(readOnly = true)
@@ -98,7 +96,7 @@ public class PostService {
         if ("ARTIGO".equalsIgnoreCase(type)) {
             if (supplied == null || supplied.length == 0) throw new IllegalArgumentException("Artigo precisa de palavras-chave.");
             String[] clean = Arrays.stream(supplied).filter(s -> s != null && !s.isBlank()).map(String::trim)
-                    .collect(java.util.stream.Collectors.toMap(s -> s.toLowerCase(java.util.Locale.ROOT), s -> s, (a, b) -> a, java.util.LinkedHashMap::new))
+                    .collect(java.util.stream.Collectors.toMap(s -> s.toLowerCase(Locale.ROOT), s -> s, (a, b) -> a, LinkedHashMap::new))
                     .values().toArray(String[]::new);
             if (clean.length == 0) throw new IllegalArgumentException("Artigo precisa de palavras-chave.");
             if (clean.length > 10 || Arrays.stream(clean).anyMatch(s -> s.length() > 100))
@@ -120,7 +118,7 @@ public class PostService {
     private User checkLeader(String groupId, String email) {
         checkGroup(groupId); checkReader(email);
         User user = users.findByEmail(email).orElseThrow();
-        if (!research.hasRole(user.getId(), groupId, ResearchProfileDefinition.ROLE_LEADER))
+        if (!fanProfile.hasRole(user.getId(), groupId, FanProfileDefinition.ROLE_LEADER))
             throw new AccessDeniedException("Apenas líderes podem gerenciar posts.");
         return user;
     }

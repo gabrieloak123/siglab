@@ -48,7 +48,7 @@ public class UserDTO {
     /**
      * Array de áreas de interesse.
      */
-    private String[] interest_areas;
+    private String[] followed_teams;
 
     /**
      * Array com os IDs dos grupos de pesquisa dos quais o usuário é membro.

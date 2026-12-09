@@ -3,14 +3,14 @@ package br.ufrn.dimap.siglab.service;
 import br.ufrn.dimap.siglab.exception.AuthenticationRequiredException;
 import br.ufrn.dimap.siglab.exception.InvalidInterestAreasException;
 import br.ufrn.dimap.siglab.exception.ResourceNotFoundException;
+import br.ufrn.dimap.siglab.fan.FanProfileDefinition;
 import br.ufrn.dimap.siglab.framework.profile.UserProfileRegistry;
 import br.ufrn.dimap.siglab.framework.recommendation.SocialRecommendation;
 import br.ufrn.dimap.siglab.integration.EmbeddingProvider;
+import br.ufrn.dimap.siglab.model.FanGroup;
 import br.ufrn.dimap.siglab.model.Post;
-import br.ufrn.dimap.siglab.model.ResearchGroup;
 import br.ufrn.dimap.siglab.model.User;
 import br.ufrn.dimap.siglab.repository.*;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,22 +19,28 @@ import java.util.*;
 @Service
 public class SocialService {
     private final UserRepository users;
-    private final ResearchGroupRepository groups;
+    private final FanGroupRepository groups;
     private final PostRepository posts;
-    private final VectorRepository vectors;
     private final FollowRepository follows;
     private final PostLikeRepository likes;
     private final EmbeddingProvider embeddings;
     private final UserProfileRegistry profiles;
     private final SocialRecommendation recommendation;
-    private final InterestService interests;
+    private final FanProfileDefinition fanProfile;
 
-    public SocialService(UserRepository users, ResearchGroupRepository groups, PostRepository posts,
-                         VectorRepository vectors, FollowRepository follows, PostLikeRepository likes, EmbeddingProvider embeddings,
-                         UserProfileRegistry profiles, SocialRecommendation recommendation, InterestService interests,
-                         @Value("${RECOMMENDATION_MAX_DISTANCE:0.65}") double maxFollowedDistance) {
-        this.users = users; this.groups = groups; this.posts = posts; this.vectors = vectors; this.follows = follows; this.likes = likes; this.embeddings = embeddings;
-        this.profiles = profiles; this.recommendation = recommendation; this.interests = interests;
+    public SocialService(UserRepository users, FanGroupRepository groups, PostRepository posts,
+                         FollowRepository follows, PostLikeRepository likes, EmbeddingProvider embeddings,
+                         UserProfileRegistry profiles, SocialRecommendation recommendation,
+                         FanProfileDefinition fanProfile) {
+        this.users = users;
+        this.groups = groups;
+        this.posts = posts;
+        this.follows = follows;
+        this.likes = likes;
+        this.embeddings = embeddings;
+        this.profiles = profiles;
+        this.recommendation = recommendation;
+        this.fanProfile = fanProfile;
     }
 
     public Long userId(Object value) {
@@ -50,7 +56,19 @@ public class SocialService {
                 .flatMap(def -> def.publicTopics(targetUser.getId()).stream())
                 .distinct().toList();
         String[] topics = validateFollowTopics(requestedTopics, availableTopics);
-        follows.user(me, target, topics, topics == null ? null : embeddings.embed(String.join(", ", topics)));
+
+        Set<String> teamSet = toSet((String[]) fanProfile.read(targetUser.getId()).map(p -> p.attributes().get("followed_teams")).orElse(new String[0]));
+        String favorite = (String) fanProfile.read(targetUser.getId()).map(p -> p.attributes().get("favorite_team")).orElse(null);
+        if (favorite != null && !favorite.isBlank()) teamSet.add(favorite.trim().toLowerCase(Locale.ROOT));
+        Set<String> leagueSet = toSet((String[]) fanProfile.read(targetUser.getId()).map(p -> p.attributes().get("followed_leagues")).orElse(new String[0]));
+
+        String[] followedTeams = topics == null ? null : Arrays.stream(topics).filter(t -> teamSet.contains(t.toLowerCase(Locale.ROOT))).toArray(String[]::new);
+        String[] followedLeagues = topics == null ? null : Arrays.stream(topics).filter(t -> leagueSet.contains(t.toLowerCase(Locale.ROOT))).toArray(String[]::new);
+        if (followedTeams != null && followedTeams.length == 0) followedTeams = null;
+        if (followedLeagues != null && followedLeagues.length == 0) followedLeagues = null;
+
+        float[] embedding = topics == null ? null : embeddings.embed(String.join(", ", topics));
+        follows.user(me, target, followedTeams, followedLeagues, embedding);
     }
 
     @Transactional
@@ -61,12 +79,19 @@ public class SocialService {
     private String[] validateFollowTopics(String[] requested, List<String> available) {
         if (requested == null || requested.length == 0) return null;
         var valid = available.stream()
-                .collect(java.util.stream.Collectors.toMap(a -> a.trim().toLowerCase(java.util.Locale.ROOT), String::trim, (a, b) -> a));
-        var selected = java.util.Arrays.stream(requested).filter(java.util.Objects::nonNull).map(String::trim).filter(a -> !a.isBlank())
-                .map(a -> valid.get(a.toLowerCase(java.util.Locale.ROOT))).filter(java.util.Objects::nonNull).distinct().toArray(String[]::new);
-        if (selected.length == 0 || selected.length != java.util.Arrays.stream(requested).filter(java.util.Objects::nonNull).map(String::trim).filter(a -> !a.isBlank()).distinct().count())
+                .collect(java.util.stream.Collectors.toMap(a -> a.trim().toLowerCase(Locale.ROOT), String::trim, (a, b) -> a));
+        var selected = Arrays.stream(requested).filter(Objects::nonNull).map(String::trim).filter(a -> !a.isBlank())
+                .map(a -> valid.get(a.toLowerCase(Locale.ROOT))).filter(Objects::nonNull).distinct().toArray(String[]::new);
+        if (selected.length == 0 || selected.length != Arrays.stream(requested).filter(Objects::nonNull).map(String::trim).filter(a -> !a.isBlank()).distinct().count())
             throw new InvalidInterestAreasException("Selecione somente tópicos disponíveis no perfil do usuário.");
         return selected;
+    }
+
+    private Set<String> toSet(String[] values) {
+        Set<String> out = new HashSet<>();
+        if (values == null) return out;
+        for (String v : values) if (v != null && !v.isBlank()) out.add(v.trim().toLowerCase(Locale.ROOT));
+        return out;
     }
 
     @Transactional
@@ -82,18 +107,15 @@ public class SocialService {
     public void unfollowGroup(Long me, String target) { follows.unfollowGroup(me, target); }
 
     public List<User> suggestedUsers(Long userId) {
-        return recommendation.people(userId).stream()
-                .map(users::findById).flatMap(Optional::stream).toList();
+        return recommendation.people(userId).stream().map(users::findById).flatMap(Optional::stream).toList();
     }
 
-    public List<ResearchGroup> suggestedGroups(Long userId) {
-        return recommendation.groups(userId).stream()
-                .map(groups::findById).flatMap(Optional::stream).toList();
+    public List<FanGroup> suggestedGroups(Long userId) {
+        return recommendation.groups(userId).stream().map(groups::findById).flatMap(Optional::stream).toList();
     }
 
     public List<Post> feed(Long userId, boolean followedOnly) {
-        return recommendation.posts(userId, followedOnly).stream()
-                .map(posts::findById).flatMap(Optional::stream).toList();
+        return recommendation.posts(userId, followedOnly).stream().map(posts::findById).flatMap(Optional::stream).toList();
     }
 
     @Transactional(readOnly = true)
@@ -101,11 +123,19 @@ public class SocialService {
 
     @Transactional(readOnly = true)
     public String[] discoverInterestAreas(List<Long> postIds) {
-        List<Long> ids = postIds == null ? List.of()
-                : postIds.stream().filter(Objects::nonNull).distinct().limit(20).toList();
-        List<Post> selected = ids.isEmpty() ? List.of() : posts.findAllById(ids);
-        return interests.discoverFromPosts(selected);
+        // Compatibilidade: deriva tópicos a partir de tags/keywords dos posts curtidos.
+        List<Long> ids = postIds == null ? List.of() : postIds.stream().filter(Objects::nonNull).distinct().limit(20).toList();
+        if (ids.isEmpty()) return new String[0];
+        LinkedHashSet<String> out = new LinkedHashSet<>();
+        for (Post post : posts.findAllById(ids)) {
+            if (post.getKeywords() != null) for (String k : post.getKeywords()) add(out, k);
+            if (post.getTags() != null) for (String t : post.getTags()) add(out, t);
+            if (out.size() >= 3) break;
+        }
+        return out.stream().limit(3).toArray(String[]::new);
     }
+    private void add(Set<String> out, String v) { if (v != null && !v.isBlank()) out.add(v.trim()); }
+
     public List<Long> followedUsers(Long me) { return follows.users(me); }
     public List<String> followedGroups(Long me) { return follows.groups(me); }
 

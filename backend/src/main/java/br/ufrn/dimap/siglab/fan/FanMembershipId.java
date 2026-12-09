@@ -1,4 +1,4 @@
-package br.ufrn.dimap.siglab.research;
+package br.ufrn.dimap.siglab.fan;
 
 import br.ufrn.dimap.siglab.framework.profile.UserMembershipId;
 import jakarta.persistence.Column;
@@ -10,7 +10,7 @@ import lombok.*;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class ResearchMembershipId implements UserMembershipId {
+public class FanMembershipId implements UserMembershipId {
 
     @Column(name = "user_id")
     private Long userId;
@@ -19,12 +19,8 @@ public class ResearchMembershipId implements UserMembershipId {
     private String groupId;
 
     @Override
-    public Long userId() {
-        return userId;
-    }
+    public Long userId() { return userId; }
 
     @Override
-    public String scopeId() {
-        return groupId;
-    }
+    public String scopeId() { return groupId; }
 }
