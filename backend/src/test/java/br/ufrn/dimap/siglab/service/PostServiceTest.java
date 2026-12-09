@@ -1,10 +1,10 @@
 package br.ufrn.dimap.siglab.service;
 
 import br.ufrn.dimap.siglab.exception.ResourceNotFoundException;
+import br.ufrn.dimap.siglab.fan.FanProfileDefinition;
 import br.ufrn.dimap.siglab.model.Post;
 import br.ufrn.dimap.siglab.model.User;
 import br.ufrn.dimap.siglab.repository.*;
-import br.ufrn.dimap.siglab.research.ResearchProfileDefinition;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -23,24 +23,23 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class PostServiceTest {
     @Mock PostRepository posts;
-    @Mock ResearchGroupRepository groups;
+    @Mock FanGroupRepository groups;
     @Mock UserRepository users;
     @Mock IndexingQueue indexing;
     @Mock PostLikeRepository likes;
     @Mock ApplicationEventPublisher events;
-    @Mock InterestService interests;
-    @Mock ResearchProfileDefinition research;
+    @Mock FanProfileDefinition fanProfile;
     PostService service;
 
     @BeforeEach void setup() {
-        service = new PostService(posts, groups, users, indexing, likes, events, interests, research);
+        service = new PostService(posts, groups, users, indexing, likes, events, fanProfile);
     }
 
     private void leader() {
         when(groups.existsById("lab")).thenReturn(true);
         when(users.existsByEmail("leader@lab.org")).thenReturn(true);
         when(users.findByEmail("leader@lab.org")).thenReturn(Optional.of(User.builder().id(4L).email("leader@lab.org").name("L").build()));
-        when(research.hasRole(4L, "lab", ResearchProfileDefinition.ROLE_LEADER)).thenReturn(true);
+        when(fanProfile.hasRole(4L, "lab", FanProfileDefinition.ROLE_LEADER)).thenReturn(true);
     }
 
     @Test void articleRequiresKeywordsBeforePersistence() {
@@ -50,7 +49,7 @@ class PostServiceTest {
         verifyNoInteractions(posts, indexing);
     }
 
-    @Test void otherPostQueuesKeywordGenerationAndIndexing() {
+    @Test void otherPostQueuesIndexing() {
         leader();
         when(posts.save(any(Post.class))).thenAnswer(invocation -> { Post post = invocation.getArgument(0); post.setId(9L); return post; });
         Post saved = service.create("lab", "leader@lab.org", "Título", "s", "Corpo", new String[0], "OUTROS", new String[0]);

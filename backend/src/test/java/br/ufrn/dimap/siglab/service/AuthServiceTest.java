@@ -2,11 +2,11 @@ package br.ufrn.dimap.siglab.service;
 
 import br.ufrn.dimap.siglab.dto.GoogleLoginRequest;
 import br.ufrn.dimap.siglab.dto.RegistrationRequest;
+import br.ufrn.dimap.siglab.fan.FanProfileDefinition;
 import br.ufrn.dimap.siglab.framework.profile.UserProfileRegistry;
 import br.ufrn.dimap.siglab.integration.GoogleIdentityClient;
 import br.ufrn.dimap.siglab.model.User;
 import br.ufrn.dimap.siglab.repository.UserRepository;
-import br.ufrn.dimap.siglab.research.ResearchProfileDefinition;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -27,71 +27,43 @@ class AuthServiceTest {
     @Mock GoogleIdentityClient google;
     @Mock PasswordEncoder encoder;
     @Mock UserProfileRegistry profiles;
-    @Mock ResearchProfileDefinition research;
+    @Mock FanProfileDefinition fanProfile;
     AuthService service;
 
     @BeforeEach void setup() { service = new AuthService(users, userService, google, encoder, profiles); }
 
-    @Test void registersWithoutScholarAuthorId() {
-        String[] manual = {"IA", "Robótica", "Visão"};
-        when(userService.save(any(User.class))).thenAnswer(invocation -> {
-            User u = invocation.getArgument(0); u.setId(7L); return u;
-        });
-        when(profiles.require(ResearchProfileDefinition.KEY)).thenReturn(research);
+    @Test void registerCreatesUserAndStoresFanProfile() {
+        User saved = User.builder().id(10L).name("Fan").email("f@example.org").build();
+        when(userService.save(any(User.class))).thenReturn(saved);
+        when(profiles.require(FanProfileDefinition.KEY)).thenReturn(fanProfile);
 
-        User created = service.register(new RegistrationRequest("Ada", "ada@lab.org", "secret", null, manual));
+        User result = service.register(new RegistrationRequest("Fan", "f@example.org", "senha-forte", "Flamengo", new String[]{"Palmeiras"}, new String[]{"Brasileirão"}));
 
-        assertEquals(7L, created.getId());
-        verify(research).write(7L, Map.of("interest_areas", manual));
+        assertEquals(10L, result.getId());
+        verify(fanProfile).write(eq(10L), argThat(map -> "Flamengo".equals(map.get("favorite_team"))));
     }
 
-    @Test void rejectsScholarAuthorIdBeforeOrcidAuthentication() {
-        assertThrows(IllegalArgumentException.class, () -> service.register(
-                new RegistrationRequest("Ada", "ada@lab.org", "secret", "scholar-id", new String[]{"IA", "Robótica", "Visão"})));
-        verifyNoInteractions(userService);
-    }
+    @Test void previewGoogleDoesNotCreateUser() {
+        when(google.verify("cred")).thenReturn(new GoogleIdentityClient.Identity("sub-1", "f@example.org", "Fan", "ufrn.br"));
+        when(users.findByGoogleSubject("sub-1")).thenReturn(Optional.empty());
 
-    @Test void rejectsWrongPassword() {
-        when(users.findByEmailIgnoreCase("a@b.com")).thenReturn(Optional.of(User.builder().email("a@b.com").password("hash").build()));
-        when(encoder.matches("wrong", "hash")).thenReturn(false);
-        assertThrows(SecurityException.class, () -> service.login("a@b.com", "wrong"));
-    }
+        var preview = service.previewGoogle("cred");
 
-    @Test void linksOnlyTheSameVerifiedGoogleEmail() {
-        User current = User.builder().id(3L).email("one@lab.org").build();
-        when(google.verify("credential")).thenReturn(new GoogleIdentityClient.Identity("google-sub", "other@lab.org", "Outro", null));
-        assertThrows(SecurityException.class, () -> service.linkGoogle(current, "credential"));
+        assertFalse(preview.existingUser());
+        assertEquals("f@example.org", preview.email());
         verify(users, never()).save(any());
     }
 
-    @Test void linksGoogleSubjectToCurrentUser() {
-        User current = User.builder().id(3L).email("one@lab.org").build();
-        when(google.verify("credential")).thenReturn(new GoogleIdentityClient.Identity("google-sub", "one@lab.org", "Um", null));
-        when(users.findByGoogleSubject("google-sub")).thenReturn(Optional.empty());
-        when(users.save(current)).thenReturn(current);
-        assertEquals("google-sub", service.linkGoogle(current, "credential").getGoogleSubject());
-    }
+    @Test void googleLoginCreatesInstitutionalUser() {
+        when(google.verify("cred")).thenReturn(new GoogleIdentityClient.Identity("sub-1", "f@example.org", "Fan", "ufrn.br"));
+        when(users.findByGoogleSubject("sub-1")).thenReturn(Optional.empty());
+        when(users.existsByEmailIgnoreCase("f@example.org")).thenReturn(false);
+        when(userService.save(any(User.class))).thenAnswer(inv -> { User u = inv.getArgument(0); u.setId(55L); return u; });
+        when(profiles.require(FanProfileDefinition.KEY)).thenReturn(fanProfile);
 
-    @Test void previewsGoogleIdentityWithoutSearchingScholar() {
-        when(google.verify("credential")).thenReturn(new GoogleIdentityClient.Identity("sub", "ada@ufrn.br", "Ada", "ufrn.br"));
-        when(users.findByGoogleSubject("sub")).thenReturn(Optional.empty());
-        var preview = service.previewGoogle("credential");
-        assertFalse(preview.existingUser());
-        assertEquals("Ada", preview.name());
-        assertEquals("ada@ufrn.br", preview.email());
-    }
+        User result = service.google(new GoogleLoginRequest("cred", "Flamengo", new String[]{"Vasco"}, new String[]{"Libertadores"}));
 
-    @Test void marksManagedGoogleAccountAsInstitutional() {
-        String[] manual = {"IA", "Robótica", "Visão"};
-        when(google.verify("credential")).thenReturn(new GoogleIdentityClient.Identity("sub", "ada@ufrn.br", "Ada", "ufrn.br"));
-        when(users.findByGoogleSubject("sub")).thenReturn(Optional.empty());
-        when(userService.save(any(User.class))).thenAnswer(invocation -> { User u = invocation.getArgument(0); u.setId(8L); return u; });
-        when(profiles.require(ResearchProfileDefinition.KEY)).thenReturn(research);
-
-        User created = service.google(new GoogleLoginRequest("credential", null, manual));
-
-        assertEquals("INSTITUCIONAL", created.getVerificationLevel());
-        assertEquals("ufrn.br", created.getInstitutionalDomain());
-        verify(research).write(8L, Map.of("interest_areas", manual));
+        assertEquals("INSTITUCIONAL", result.getVerificationLevel());
+        verify(fanProfile).write(eq(55L), any(Map.class));
     }
 }

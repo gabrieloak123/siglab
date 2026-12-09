@@ -16,25 +16,25 @@ class FollowRepositoryIntegrationTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired FollowRepository follows;
 
-    @Test void repeatedResearcherFollowKeepsTheOriginalTimestamp() {
+    @Test void repeatedUserFollowKeepsTheOriginalTimestamp() {
         String suffix = UUID.randomUUID().toString();
         Long follower = jdbc.queryForObject("INSERT INTO users(name,email,password,verification_level) VALUES (?,?,?,'NAO_VERIFICADO') RETURNING id", Long.class,
                 "Seguidor", "follower-" + suffix + "@example.org", "test");
         Long followed = jdbc.queryForObject("INSERT INTO users(name,email,password,verification_level) VALUES (?,?,?,'NAO_VERIFICADO') RETURNING id", Long.class,
-                "Pesquisador", "followed-" + suffix + "@example.org", "test");
+                "Torcedor", "followed-" + suffix + "@example.org", "test");
         jdbc.update("""
-                INSERT INTO researcher_follows(follower_id, followed_id, created_at)
+                INSERT INTO user_follows(follower_id, followed_id, created_at)
                 VALUES (?, ?, now() - interval '31 days')
                 """, follower, followed);
         OffsetDateTime createdAt = jdbc.queryForObject("""
-                SELECT created_at FROM researcher_follows WHERE follower_id=? AND followed_id=?
+                SELECT created_at FROM user_follows WHERE follower_id=? AND followed_id=?
                 """, OffsetDateTime.class, follower, followed);
 
         follows.user(follower, followed);
 
         assertEquals(List.of(followed), follows.users(follower));
         assertEquals(createdAt, jdbc.queryForObject("""
-                SELECT created_at FROM researcher_follows WHERE follower_id=? AND followed_id=?
+                SELECT created_at FROM user_follows WHERE follower_id=? AND followed_id=?
                 """, OffsetDateTime.class, follower, followed));
     }
 }

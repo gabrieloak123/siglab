@@ -1,8 +1,8 @@
 package br.ufrn.dimap.siglab.service;
 
-import java.util.List;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -28,11 +28,11 @@ class GraphRecommendationTest {
         recommendation = new GraphRecommendation(new NamedParameterJdbcTemplate(jdbc));
         jdbc.execute("""
             CREATE TEMP TABLE users (id bigint PRIMARY KEY, email text UNIQUE) ON COMMIT DROP;
-            CREATE TEMP TABLE research_group (group_id text PRIMARY KEY) ON COMMIT DROP;
-            CREATE TEMP TABLE user_research_group (
+            CREATE TEMP TABLE fan_group (group_id text PRIMARY KEY) ON COMMIT DROP;
+            CREATE TEMP TABLE user_fan_group (
                 user_id bigint, group_id text, PRIMARY KEY (user_id, group_id)
             ) ON COMMIT DROP;
-            CREATE TEMP TABLE researcher_follows (
+            CREATE TEMP TABLE user_follows (
                 follower_id bigint, followed_id bigint, created_at timestamptz,
                 PRIMARY KEY (follower_id, followed_id)
             ) ON COMMIT DROP;
@@ -49,12 +49,12 @@ class GraphRecommendationTest {
 
             INSERT INTO users
             SELECT id, id || '@example.org' FROM generate_series(1, 8) AS ids(id);
-            INSERT INTO research_group VALUES ('shared'), ('a'), ('b'), ('c'), ('d'), ('aa-old');
-            INSERT INTO user_research_group VALUES
-                ('1@example.org', 'shared'), ('4@example.org', 'shared'),
-                ('2@example.org', 'a'), ('3@example.org', 'a'),
-                ('2@example.org', 'b'), ('2@example.org', 'c');
-            INSERT INTO researcher_follows VALUES
+            INSERT INTO fan_group VALUES ('shared'), ('a'), ('b'), ('c'), ('d'), ('aa-old');
+            INSERT INTO user_fan_group VALUES
+                ('1', 'shared'), ('4', 'shared'),
+                ('2', 'a'), ('3', 'a'),
+                ('2', 'b'), ('2', 'c');
+            INSERT INTO user_follows VALUES
                 (1, 2, now()), (1, 3, now()),
                 (2, 4, now()), (3, 4, now()), (2, 5, now()),
                 (7, 6, now()), (4, 7, now() - interval '31 days'), (4, 8, NULL);
