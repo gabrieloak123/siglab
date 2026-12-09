@@ -1,10 +1,10 @@
 import Link from "next/link";
 
 import { GroupBadge } from "@/components/ui/GroupBadge";
-import type { ResearchGroup } from "@/types";
+import type { FanGroup } from "@/types";
 
 interface LeaderGroupsSectionProps {
-  groups: ResearchGroup[];
+  groups: FanGroup[];
   generatedTokens: Record<string, string>;
   onGenerateInvite: (groupId: string) => void;
 }

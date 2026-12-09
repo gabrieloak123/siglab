@@ -4,11 +4,11 @@ import { useCallback, useEffect, useState } from "react";
 
 import { ApiError, groupsApi, messageOf } from "@/lib/api";
 import { readStoredUser } from "@/lib/storage";
-import type { GroupMember, ResearchGroup, User } from "@/types";
+import type { FanGroup, GroupMember, User } from "@/types";
 
 export interface GroupArea {
   user: User | null;
-  group: ResearchGroup | null;
+  group: FanGroup | null;
   members: GroupMember[];
   isLeader: boolean;
   loading: boolean;
@@ -18,7 +18,7 @@ export interface GroupArea {
 
 export const useGroupArea = (groupId: string): GroupArea => {
   const [user, setUser] = useState<User | null>(null);
-  const [group, setGroup] = useState<ResearchGroup | null>(null);
+  const [group, setGroup] = useState<FanGroup | null>(null);
   const [members, setMembers] = useState<GroupMember[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -39,7 +39,7 @@ export const useGroupArea = (groupId: string): GroupArea => {
       ]);
 
       if (!current) {
-        setError("Grupo de pesquisa não encontrado.");
+        setError("Grupo não encontrado.");
         return;
       }
 
@@ -48,9 +48,9 @@ export const useGroupArea = (groupId: string): GroupArea => {
     } catch (caught) {
       setError(
         caught instanceof ApiError && caught.status === 404
-          ? "Grupo de pesquisa não encontrado."
+          ? "Grupo não encontrado."
           : messageOf(caught, {
-              api: "Não foi possível carregar os dados do grupo de pesquisa.",
+              api: "Não foi possível carregar os dados do grupo.",
               network: "Falha de conexão com o servidor.",
             })
       );

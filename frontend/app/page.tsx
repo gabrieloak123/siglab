@@ -1,7 +1,5 @@
 "use client";
 
-import { ConferencePanel } from "@/components/groups/ConferencePanel";
-import { ConferenceSearch } from "@/components/groups/ConferenceSearch";
 import { Dashboard } from "@/components/groups/Dashboard";
 import { PublicGroupsSection } from "@/components/groups/PublicGroupsSection";
 import { SocialPanel } from "@/components/groups/SocialPanel";
@@ -38,18 +36,18 @@ export default function Home() {
     <main className="flex-1 max-w-5xl w-full mx-auto p-6 animate-fade">
       <AlertBanner message={feedback.error} variant="error" />
       <AlertBanner message={feedback.success} variant="success" />
-      {auth.user && (auth.user.interest_areas?.length ?? 0) !== 3 &&
+      {auth.user && !auth.user.favoriteTeam &&
         <div className="bg-amber-50 border border-amber-300 rounded p-4 mb-6 text-sm">
-          Complete três áreas de interesse em <button className="font-bold underline" onClick={() => void openProfile()}>Gerenciar Perfil</button> para receber recomendações de conferências.
+          Complete seu perfil em <button className="font-bold underline" onClick={() => void openProfile()}>Gerenciar Perfil</button> informando seu time do coração.
         </div>}
       {auth.user
-         ? <><Dashboard groups={groups} feedback={feedback} /><SocialPanel /><ConferencePanel /><ConferenceSearch /></>
+         ? <><Dashboard groups={groups} feedback={feedback} /><SocialPanel /></>
           : <><RecentPosts /> <PublicGroupsSection groups={groups.allGroups} /></>}
     </main>
     {authOpen && <AuthModal open={authOpen} feedback={feedback} onClose={() => setAuthOpen(false)}
       onLogin={async (email, password) => { const ok = await auth.login(email, password); if (ok) setAuthOpen(false); return ok; }}
       onRegister={async payload => { const ok = await auth.register(payload); if (ok) setAuthOpen(false); return ok; }}
-      onGoogle={async (credential, areas) => { const ok = await auth.googleLogin(credential, areas); if (ok) setAuthOpen(false); return ok; }} />}
+      onGoogle={async (credential, p) => { const ok = await auth.googleLogin(credential, p); if (ok) setAuthOpen(false); return ok; }} />}
     {profileOpen && auth.user && <ProfileModal user={auth.user} feedback={feedback} onClose={() => setProfileOpen(false)} onUpdateProfile={updateProfile} onDeleteProfile={deleteProfile} />}
     <AppFooter />
   </div>;

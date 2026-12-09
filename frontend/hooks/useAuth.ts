@@ -11,21 +11,24 @@ export interface RegisterPayload {
   name: string;
   email: string;
   password: string;
-  interest_areas: string[];
+  favoriteTeam: string;
+  followedTeams: string[];
+  followedLeagues: string[];
 }
 
 export interface ProfilePayload {
   name: string;
   email: string;
-  interest_areas: string[];
+  favoriteTeam: string;
+  followedTeams: string[];
+  followedLeagues: string[];
   password?: string;
-  authorId: string;
 }
 
 export interface UseAuth {
   user: User | null;
   login: (email: string, password: string) => Promise<boolean>;
-  googleLogin: (credential: string, interestAreas: string[]) => Promise<boolean>;
+  googleLogin: (credential: string, payload: { favoriteTeam: string; followedTeams: string[]; followedLeagues: string[] }) => Promise<boolean>;
   register: (payload: RegisterPayload) => Promise<boolean>;
   logout: () => void;
   refreshUser: () => Promise<void>;
@@ -38,13 +41,7 @@ export const useAuth = (feedback: Feedback): UseAuth => {
   useEffect(() => {
     const stored = readStoredUser();
     if (!stored) return;
-
-    authApi
-      .me()
-      .then((fresh) => {
-        writeStoredUser(fresh);
-        setUser(fresh);
-      })
+    authApi.me().then((fresh) => { writeStoredUser(fresh); setUser(fresh); })
       .catch(() => { clearStoredUser(); setUser(null); });
   }, []);
 
@@ -52,22 +49,13 @@ export const useAuth = (feedback: Feedback): UseAuth => {
     feedback.begin();
     try {
       const found = await authApi.login(email.trim(), password);
-
-      setUser(found);
-      writeStoredUser(found);
+      setUser(found); writeStoredUser(found);
       feedback.succeed(`Bem-vindo(a), ${found.name}!`);
       return true;
     } catch (error) {
-      feedback.fail(
-        messageOf(error, {
-          api: "Erro ao consultar a API de usuários.",
-          network: "Falha na conexão com o servidor.",
-        })
-      );
+      feedback.fail(messageOf(error, { api: "Erro ao consultar a API de usuários.", network: "Falha na conexão com o servidor." }));
       return false;
-    } finally {
-      feedback.setLoading(false);
-    }
+    } finally { feedback.setLoading(false); }
   };
 
   const register = async (payload: RegisterPayload) => {
@@ -77,32 +65,24 @@ export const useAuth = (feedback: Feedback): UseAuth => {
         name: payload.name.trim(),
         email: payload.email.trim(),
         password: payload.password,
-        interestAreas: payload.interest_areas,
+        favoriteTeam: payload.favoriteTeam.trim(),
+        followedTeams: payload.followedTeams,
+        followedLeagues: payload.followedLeagues,
       });
-
-      setUser(newUser);
-      writeStoredUser(newUser);
+      setUser(newUser); writeStoredUser(newUser);
       feedback.succeed(`Cadastro realizado com sucesso! Bem-vindo(a), ${newUser.name}.`);
       return true;
     } catch (error) {
-      feedback.fail(
-        messageOf(error, {
-          api: "Não foi possível realizar o cadastro. Verifique os dados.",
-          network: "Falha ao comunicar com o servidor.",
-        })
-      );
+      feedback.fail(messageOf(error, { api: "Não foi possível realizar o cadastro. Verifique os dados.", network: "Falha ao comunicar com o servidor." }));
       return false;
-    } finally {
-      feedback.setLoading(false);
-    }
+    } finally { feedback.setLoading(false); }
   };
 
-  const googleLogin = async (credential: string, interestAreas: string[]) => {
+  const googleLogin = async (credential: string, payload: { favoriteTeam: string; followedTeams: string[]; followedLeagues: string[] }) => {
     feedback.begin();
     try {
-      const found = await authApi.google(credential, interestAreas);
-      setUser(found);
-      writeStoredUser(found);
+      const found = await authApi.google(credential, payload);
+      setUser(found); writeStoredUser(found);
       feedback.succeed(`Bem-vindo(a), ${found.name}!`);
       return true;
     } catch (error) {
@@ -111,95 +91,38 @@ export const useAuth = (feedback: Feedback): UseAuth => {
     } finally { feedback.setLoading(false); }
   };
 
-  const logout = () => {
-    void authApi.logout().catch(console.error);
-    setUser(null);
-    clearStoredUser();
-    feedback.succeed("Sessão encerrada com sucesso.");
-  };
+  const logout = () => { void authApi.logout().catch(console.error); setUser(null); clearStoredUser(); feedback.succeed("Sessão encerrada com sucesso."); };
 
   const refreshUser = async () => {
     if (!user) return;
-    try {
-      const found = await authApi.me();
-      if (!found) return;
-      setUser(found);
-      writeStoredUser(found);
-    } catch (error) {
-      console.error("Erro ao buscar dados do usuário para o perfil:", error);
-    }
+    try { const found = await authApi.me(); if (!found) return; setUser(found); writeStoredUser(found); } catch (error) { console.error(error); }
   };
 
   const updateProfile = async (payload: ProfilePayload) => {
-    if (!user?.id) {
-      feedback.fail(
-        "Não foi possível localizar o ID do usuário para alteração."
-      );
-      return null;
-    }
-
+    if (!user?.id) { feedback.fail("Não foi possível localizar o ID do usuário para alteração."); return null; }
     feedback.begin();
     try {
       const updatedUser = await usersApi.update(user.id, {
-        name: payload.name.trim(),
-        email: payload.email.trim(),
-        interest_areas: payload.interest_areas,
-        authorId: payload.authorId,
-        ...(payload.password?.trim()
-          ? { password: payload.password.trim() }
-          : {}),
+        name: payload.name.trim(), email: payload.email.trim(),
+        favoriteTeam: payload.favoriteTeam.trim(), followedTeams: payload.followedTeams, followedLeagues: payload.followedLeagues,
+        ...(payload.password?.trim() ? { password: payload.password.trim() } : {}),
       });
-
-      setUser(updatedUser);
-      writeStoredUser(updatedUser);
+      setUser(updatedUser); writeStoredUser(updatedUser);
       feedback.succeed("Perfil atualizado com sucesso!");
       return updatedUser;
     } catch (error) {
-      feedback.fail(
-        messageOf(error, {
-          api: "Erro ao atualizar dados do perfil.",
-          network: "Falha na comunicação com o servidor ao atualizar perfil.",
-        })
-      );
+      feedback.fail(messageOf(error, { api: "Erro ao atualizar dados do perfil.", network: "Falha na comunicação com o servidor ao atualizar perfil." }));
       return null;
-    } finally {
-      feedback.setLoading(false);
-    }
+    } finally { feedback.setLoading(false); }
   };
 
   const deleteProfile = async (password: string) => {
-    if (!user?.id) {
-      feedback.fail(
-        "Não foi possível identificar o usuário para exclusão."
-      );
-      return false;
-    }
-
+    if (!user?.id) { feedback.fail("Não foi possível identificar o usuário para exclusão."); return false; }
     feedback.begin();
-    try {
-      await usersApi.remove(user.id, password.trim());
-      return true;
-    } catch (error) {
-      feedback.fail(
-        messageOf(error, {
-          api: "Senha incorreta ou erro ao tentar excluir a conta.",
-          network: "Falha na comunicação com o servidor.",
-        })
-      );
-      return false;
-    } finally {
-      feedback.setLoading(false);
-    }
+    try { await usersApi.remove(user.id, password.trim()); return true; }
+    catch (error) { feedback.fail(messageOf(error, { api: "Senha incorreta ou erro ao tentar excluir a conta.", network: "Falha na comunicação com o servidor." })); return false; }
+    finally { feedback.setLoading(false); }
   };
 
-  return {
-    user,
-    login,
-    googleLogin,
-    register,
-    logout,
-    refreshUser,
-    updateProfile,
-    deleteProfile,
-  };
+  return { user, login, googleLogin, register, logout, refreshUser, updateProfile, deleteProfile };
 };

@@ -4,199 +4,89 @@ import { useCallback, useEffect, useState } from "react";
 
 import { groupsApi, messageOf } from "@/lib/api";
 import { isSameEmail } from "@/lib/utils";
-import type { GroupMember, ResearchGroup, User } from "@/types";
+import type { FanGroup, GroupMember, User } from "@/types";
 import type { Feedback } from "./useFeedback";
 
 export interface UseResearchGroups {
-  allGroups: ResearchGroup[];
-  memberGroups: ResearchGroup[];
-  leaderGroups: ResearchGroup[];
+  allGroups: FanGroup[];
+  memberGroups: FanGroup[];
+  leaderGroups: FanGroup[];
   generatedTokens: Record<string, string>;
   refresh: () => Promise<boolean>;
-  createGroup: (payload: {
-    group_id: string;
-    name: string;
-    research_fields: string[];
-  }) => Promise<boolean>;
+  createGroup: (payload: { group_id: string; name: string; topics: string[]; }) => Promise<boolean>;
   joinGroup: (inviteToken: string) => Promise<boolean>;
   generateInvite: (groupId: string) => Promise<boolean>;
 }
 
-export const useResearchGroups = (
-  user: User | null,
-  feedback: Feedback
-): UseResearchGroups => {
-  const [allGroups, setAllGroups] = useState<ResearchGroup[]>([]);
-  const [memberGroups, setMemberGroups] = useState<ResearchGroup[]>([]);
-  const [leaderGroups, setLeaderGroups] = useState<ResearchGroup[]>([]);
-  const [generatedTokens, setGeneratedTokens] = useState<Record<string, string>>(
-    {}
-  );
+export const useResearchGroups = (user: User | null, feedback: Feedback): UseResearchGroups => {
+  const [allGroups, setAllGroups] = useState<FanGroup[]>([]);
+  const [memberGroups, setMemberGroups] = useState<FanGroup[]>([]);
+  const [leaderGroups, setLeaderGroups] = useState<FanGroup[]>([]);
+  const [generatedTokens, setGeneratedTokens] = useState<Record<string, string>>({});
 
   const loadGroups = useCallback(async () => {
     const groups = await groupsApi.list();
     setAllGroups(groups);
+    if (!user) { setMemberGroups([]); setLeaderGroups([]); return groups; }
+
+    const groupsWithMembers = await Promise.all(
+      groups.map(async (group) => ({ group, members: await groupsApi.members(group.group_id).catch(() => [] as GroupMember[]) }))
+    );
+    const mine = groupsWithMembers.filter(({ members }) => members.some((member) => isSameEmail(member.email, user.email)));
+    setMemberGroups(mine.map(({ group }) => group));
+    setLeaderGroups(mine.filter(({ members }) => members.some((m) => isSameEmail(m.email, user.email) && m.isLeader)).map(({ group }) => group));
     return groups;
-  }, []);
-
-  const loadMemberships = useCallback(
-    async (userEmail: string, groups?: ResearchGroup[]) => {
-      const list = groups ?? (await groupsApi.list());
-
-      const entries = await Promise.all(
-        list.map(async (group) => {
-          try {
-            const members: GroupMember[] = await groupsApi.members(
-              group.group_id
-            );
-            return members.find((member) =>
-              isSameEmail(member.email, userEmail)
-            );
-          } catch (error) {
-            console.error(
-              "Erro ao checar membros do grupo:",
-              group.group_id,
-              error
-            );
-            return undefined;
-          }
-        })
-      );
-
-      setMemberGroups(
-        list.filter((_, index) => entries[index] !== undefined)
-      );
-      setLeaderGroups(
-        list.filter((_, index) => entries[index]?.isLeader === true)
-      );
-    },
-    []
-  );
+  }, [user]);
 
   const refresh = useCallback(async () => {
-    if (!user) {
-      setMemberGroups([]);
-      setLeaderGroups([]);
-      setGeneratedTokens({});
-    }
+    try { await loadGroups(); return true; }
+    catch (error) { console.error(error); return false; }
+  }, [loadGroups]);
 
-    try {
-      const groups = await loadGroups();
-      if (user) {
-        await loadMemberships(user.email, groups);
-      }
-      return true;
-    } catch (error) {
-      console.error("Erro ao atualizar a lista de grupos:", error);
-      return false;
-    }
-  }, [user, loadGroups, loadMemberships]);
+  useEffect(() => { void refresh(); }, [refresh]);
 
-  const { fail } = feedback;
-
-  useEffect(() => {
-    void (async () => {
-      const loaded = await refresh();
-      if (!loaded) {
-        fail(
-          "Não foi possível carregar os grupos. Verifique se a API está em execução."
-        );
-      }
-    })();
-  }, [refresh, fail]);
-
-  const createGroup = async (payload: {
-    group_id: string;
-    name: string;
-    research_fields: string[];
-  }) => {
-    if (!user) {
-      feedback.fail(
-        "Você precisa estar logado para criar um grupo de pesquisa."
-      );
-      return false;
-    }
-
+  const createGroup = async (payload: { group_id: string; name: string; topics: string[] }) => {
+    if (!user?.email) { feedback.fail("Você precisa estar logado para criar um grupo."); return false; }
     feedback.begin();
     try {
-      const groupId = payload.group_id.trim();
-      const name = payload.name.trim();
-
-      await groupsApi.create({ ...payload, group_id: groupId, name });
-
-      feedback.succeed(
-        `Grupo de pesquisa '${name}' criado com sucesso! Você foi definido como líder/orientador.`
-      );
+      await groupsApi.create(payload);
+      feedback.succeed(`Grupo '${payload.name}' criado com sucesso!`);
       await refresh();
       return true;
     } catch (error) {
-      feedback.fail(
-        messageOf(error, {
-          api: "Erro ao criar grupo de pesquisa. Verifique se o Código ID já existe.",
-          network: "Falha na comunicação ao tentar criar o grupo.",
-        })
-      );
+      feedback.fail(messageOf(error, { api: "Erro ao criar grupo. Verifique se o ID já existe.", network: "Falha na conexão com o servidor." }));
       return false;
-    } finally {
-      feedback.setLoading(false);
-    }
+    } finally { feedback.setLoading(false); }
   };
 
   const joinGroup = async (inviteToken: string) => {
-    if (!user) {
-      feedback.fail("Você precisa estar logado para entrar em um grupo.");
-      return false;
-    }
-
+    if (!user?.email) { feedback.fail("Você precisa estar logado para entrar em um grupo."); return false; }
+    if (!inviteToken.trim()) { feedback.fail("Por favor, insira o token de convite."); return false; }
     feedback.begin();
     try {
-      await groupsApi.join(inviteToken.trim(), user.email);
-      feedback.succeed("Ingresso realizado com sucesso no grupo de pesquisa!");
+      const member = await groupsApi.join(inviteToken.trim(), user.email);
+      feedback.succeed(`Sucesso! Você entrou no grupo (Email: ${member.email}).`);
       await refresh();
       return true;
     } catch (error) {
-      feedback.fail(
-        messageOf(error, {
-          api: "Hash de convite inválida, expirada ou já utilizada.",
-          network: "Erro ao tentar entrar no grupo.",
-        })
-      );
+      feedback.fail(messageOf(error, { api: "Convite inválido, expirado ou usuário não encontrado.", network: "Falha na conexão com o servidor." }));
       return false;
-    } finally {
-      feedback.setLoading(false);
-    }
+    } finally { feedback.setLoading(false); }
   };
 
   const generateInvite = async (groupId: string) => {
-    if (!user) return false;
-
-    feedback.clear();
+    if (!user?.email) { feedback.fail("Você precisa estar logado para gerar convite."); return false; }
+    feedback.begin();
     try {
-      const invite = await groupsApi.createInvite(groupId, user.email);
-      setGeneratedTokens((prev) => ({ ...prev, [groupId]: invite.inviteToken }));
-      feedback.succeed(
-        `Hash gerada para o grupo ${groupId}: ${invite.inviteToken}`
-      );
+      const { inviteToken } = await groupsApi.createInvite(groupId, user.email);
+      setGeneratedTokens((current) => ({ ...current, [groupId]: inviteToken }));
+      feedback.succeed("Token de convite gerado com sucesso!");
       return true;
     } catch (error) {
-      feedback.fail(
-        messageOf(error, {
-          api: "Apenas líderes do grupo têm permissão para gerar hashes de convite.",
-          network: "Erro ao gerar hash de convite.",
-        })
-      );
+      feedback.fail(messageOf(error, { api: "Apenas líderes podem gerar convites.", network: "Falha na conexão com o servidor." }));
       return false;
-    }
+    } finally { feedback.setLoading(false); }
   };
 
-  return {
-    allGroups,
-    memberGroups,
-    leaderGroups,
-    generatedTokens,
-    refresh,
-    createGroup,
-    joinGroup,
-    generateInvite,
-  };
+  return { allGroups, memberGroups, leaderGroups, generatedTokens, refresh, createGroup, joinGroup, generateInvite };
 };
