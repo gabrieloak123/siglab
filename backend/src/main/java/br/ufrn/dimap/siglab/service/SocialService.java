@@ -106,6 +106,11 @@ public class SocialService {
     @Transactional
     public void unfollowGroup(Long me, String target) { follows.unfollowGroup(me, target); }
 
+    public List<String> followTopics(Long targetUserId) {
+        users.findById(targetUserId).orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado."));
+        return profiles.all().stream().flatMap(def -> def.publicTopics(targetUserId).stream()).distinct().toList();
+    }
+
     public List<User> suggestedUsers(Long userId) {
         return recommendation.people(userId).stream().map(users::findById).flatMap(Optional::stream).toList();
     }

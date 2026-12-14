@@ -68,4 +68,17 @@ public class FollowRepository {
             """, (rs, row) -> new Follower(rs.getLong("follower_id"), rs.getString("email"), rs.getString("name"),
                 rs.getArray("topics") == null ? null : (String[]) rs.getArray("topics").getArray()), followedId);
     }
+
+    public record GroupFollower(Long id, String name, java.time.OffsetDateTime followedAt) {}
+
+    public List<GroupFollower> recentGroupFollowers(String groupId, int limit) {
+        return jdbc.query("""
+            SELECT u.id, u.name, f.created_at
+            FROM group_follows f JOIN users u ON u.id = f.follower_id
+            WHERE f.group_id = ?
+            ORDER BY f.created_at DESC NULLS LAST, u.id DESC
+            LIMIT ?
+            """, (rs, row) -> new GroupFollower(rs.getLong("id"), rs.getString("name"),
+                rs.getObject("created_at", java.time.OffsetDateTime.class)), groupId, limit);
+    }
 }

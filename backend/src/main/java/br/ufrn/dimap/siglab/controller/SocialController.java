@@ -51,9 +51,16 @@ public class SocialController {
         return Map.of("researchers", social.followedUsers(id), "groups", social.followedGroups(id));
     }
 
+    @GetMapping("/researchers/{id}/topics")
+    public List<String> topics(@PathVariable Long id) { return social.followTopics(id); }
+
+    public record FollowRequest(String[] topics) {}
+
     @PostMapping("/researchers/{id}/follow")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void followUser(HttpServletRequest req, @PathVariable Long id) { social.followUser(me(req), id); }
+    public void followUser(HttpServletRequest req, @PathVariable Long id, @RequestBody(required = false) FollowRequest body) {
+        social.followUser(me(req), id, body == null ? null : body.topics());
+    }
 
     @DeleteMapping("/researchers/{id}/follow")
     @ResponseStatus(HttpStatus.NO_CONTENT)
