@@ -42,4 +42,18 @@ public class PostLikeRepository {
         java.util.List<Long> users = jdbc.queryForList("SELECT user_id FROM post_likes WHERE post_id=?", Long.class, postId);
         for (Long userId : users) refreshVector(userId);
     }
+
+    public java.util.Map<Long, Long> countsByGroup(String groupId) {
+        return jdbc.query("""
+            SELECT p.id, COUNT(pl.user_id) AS likes
+            FROM posts p
+            LEFT JOIN post_likes pl ON pl.post_id = p.id
+            WHERE p.group_id = ?
+            GROUP BY p.id
+            """, rs -> {
+                java.util.HashMap<Long, Long> out = new java.util.HashMap<>();
+                while (rs.next()) out.put(rs.getLong("id"), rs.getLong("likes"));
+                return out;
+            }, groupId);
+    }
 }
