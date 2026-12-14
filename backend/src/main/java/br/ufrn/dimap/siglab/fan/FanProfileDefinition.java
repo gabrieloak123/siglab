@@ -8,14 +8,14 @@ import br.ufrn.dimap.siglab.model.FanGroup;
 import br.ufrn.dimap.siglab.model.User;
 import br.ufrn.dimap.siglab.repository.FanGroupRepository;
 import br.ufrn.dimap.siglab.repository.UserRepository;
-import lombok.RequiredArgsConstructor;
+import br.ufrn.dimap.siglab.service.IndexingQueue;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
 
 @Component
-@RequiredArgsConstructor
 public class FanProfileDefinition implements UserProfileDefinition {
 
     public static final String KEY = "fan";
@@ -26,6 +26,16 @@ public class FanProfileDefinition implements UserProfileDefinition {
     private final FanProfileRepository profiles;
     private final FanGroupRepository groups;
     private final FanMembershipRepository memberships;
+    private final IndexingQueue indexing;
+
+    public FanProfileDefinition(UserRepository users, FanProfileRepository profiles, FanGroupRepository groups,
+                                FanMembershipRepository memberships, @Lazy IndexingQueue indexing) {
+        this.users = users;
+        this.profiles = profiles;
+        this.groups = groups;
+        this.memberships = memberships;
+        this.indexing = indexing;
+    }
 
     @Override
     public String key() { return KEY; }
@@ -80,7 +90,9 @@ public class FanProfileDefinition implements UserProfileDefinition {
         if (profile.getFavoriteTeam() == null || profile.getFavoriteTeam().isBlank()) {
             throw new IllegalArgumentException("Informe o time do coração.");
         }
-        return snapshot(profiles.save(profile));
+        ProfileSnapshot saved = snapshot(profiles.save(profile));
+        indexing.enqueue("USER", userId.toString()); // reindexa perfil (registro/atualização) para embeddings
+        return saved;
     }
 
     @Override

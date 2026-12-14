@@ -76,17 +76,23 @@ public class IndexingQueue {
             SELECT 'USER', u.id::text FROM users u LEFT JOIN user_vectors v ON v.user_id=u.id
             WHERE v.user_id IS NULL AND EXISTS (
               SELECT 1 FROM fan_profile p WHERE p.user_id=u.id AND p.favorite_team IS NOT NULL
-            ) ON CONFLICT DO NOTHING
+            ) ON CONFLICT(entity_type, entity_id) DO UPDATE
+              SET status='PENDING', attempts=0, available_at=now(), lease_until=NULL, version=indexing_jobs.version+1
+              WHERE indexing_jobs.status='ERROR'
             """);
         jdbc.update("""
             INSERT INTO indexing_jobs(entity_type, entity_id)
             SELECT 'GROUP', g.group_id FROM fan_group g LEFT JOIN group_vectors v ON v.group_id=g.group_id
-            WHERE v.group_id IS NULL AND cardinality(g.topics)=3 ON CONFLICT DO NOTHING
+            WHERE v.group_id IS NULL ON CONFLICT(entity_type, entity_id) DO UPDATE
+              SET status='PENDING', attempts=0, available_at=now(), lease_until=NULL, version=indexing_jobs.version+1
+              WHERE indexing_jobs.status='ERROR'
             """);
         jdbc.update("""
             INSERT INTO indexing_jobs(entity_type, entity_id)
             SELECT 'POST', p.id::text FROM posts p LEFT JOIN post_vectors v ON v.post_id=p.id
-            WHERE v.post_id IS NULL ON CONFLICT DO NOTHING
+            WHERE v.post_id IS NULL ON CONFLICT(entity_type, entity_id) DO UPDATE
+              SET status='PENDING', attempts=0, available_at=now(), lease_until=NULL, version=indexing_jobs.version+1
+              WHERE indexing_jobs.status='ERROR'
             """);
     }
 

@@ -58,7 +58,14 @@ public class VectorRepository {
                 .map(s -> Long.valueOf(s.id())).toList();
     }
     public List<String> suggestedGroups(Long userId) {
-        return suggestions(userId).stream().filter(s -> s.type().equals("group")).map(Suggestion::id).toList();
+        return jdbc.queryForList("""
+            SELECT g.group_id
+            FROM fan_group g JOIN group_vectors v ON v.group_id=g.group_id JOIN %s ON mine.user_id=? AND mine.embedding IS NOT NULL
+            WHERE NOT EXISTS(SELECT 1 FROM group_follows f WHERE f.follower_id=? AND f.group_id=g.group_id)
+              AND NOT EXISTS(SELECT 1 FROM user_fan_group member WHERE member.group_id=g.group_id AND member.user_id=?)
+            ORDER BY v.embedding <=> mine.embedding, g.group_id
+            LIMIT 3
+            """.formatted(PROFILE), String.class, userId, userId, userId);
     }
     public List<Suggestion> suggestions(Long userId) {
         return jdbc.query("""

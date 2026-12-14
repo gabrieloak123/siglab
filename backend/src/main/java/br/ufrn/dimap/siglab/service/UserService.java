@@ -57,7 +57,7 @@ public class UserService {
             user.setPassword(passwordEncoder.encode(user.getPassword()));
         }
         User saved = userRepository.save(user);
-        indexing.enqueue("USER", saved.getId().toString());
+        // sem enqueue aqui: o perfil ainda pode não existir; FanProfileDefinition.write() enfileira ao salvar perfil.
         return saved;
     }
 
