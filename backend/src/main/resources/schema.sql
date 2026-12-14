@@ -88,8 +88,8 @@ CREATE TABLE IF NOT EXISTS match_vectors (
   match_id BIGINT PRIMARY KEY REFERENCES matches(id) ON DELETE CASCADE,
   embedding vector(1024) NOT NULL
 );
-CREATE TABLE IF NOT EXISTS match_league_refresh (
-  league_name VARCHAR(255) PRIMARY KEY,
+CREATE TABLE IF NOT EXISTS match_subject_refresh (
+  subject VARCHAR(255) PRIMARY KEY,
   refreshed_at TIMESTAMP NOT NULL
 );
 

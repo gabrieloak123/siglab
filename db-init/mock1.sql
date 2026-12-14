@@ -10,7 +10,7 @@ BEGIN;
 -- Limpa dados existentes (ordem segura para FKs do estado-alvo).
 TRUNCATE TABLE
     indexing_jobs,
-    match_vectors, match_league_refresh, matches,
+    match_vectors, match_subject_refresh, matches,
     post_vectors, user_vectors, group_vectors, user_discovery_vectors, user_like_vectors,
     user_follows, group_follows, post_likes,
     posts, group_invites,

@@ -3,6 +3,7 @@
 import { Dashboard } from "@/components/groups/Dashboard";
 import { PublicGroupsSection } from "@/components/groups/PublicGroupsSection";
 import { SocialPanel } from "@/components/groups/SocialPanel";
+import { MatchSuggestionsPanel } from "@/components/groups/MatchSuggestionsPanel";
 import { AppFooter } from "@/components/layout/AppFooter";
 import { AppHeader } from "@/components/layout/AppHeader";
 import { AuthModal } from "@/components/modals/AuthModal";
@@ -41,7 +42,7 @@ export default function Home() {
           Complete seu perfil em <button className="font-bold underline" onClick={() => void openProfile()}>Gerenciar Perfil</button> informando seu time do coração.
         </div>}
       {auth.user
-         ? <><Dashboard groups={groups} feedback={feedback} /><SocialPanel /></>
+         ? <><Dashboard groups={groups} feedback={feedback} /><MatchSuggestionsPanel /><SocialPanel /></>
           : <><RecentPosts /> <PublicGroupsSection groups={groups.allGroups} /></>}
     </main>
     {authOpen && <AuthModal open={authOpen} feedback={feedback} onClose={() => setAuthOpen(false)}

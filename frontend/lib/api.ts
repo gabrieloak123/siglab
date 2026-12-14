@@ -49,7 +49,8 @@ export const socialApi = {
   groups: () => request<FanGroup[]>("/api/social/suggestions/groups"),
   feed: (followedOnly = false) => request<Post[]>(`/api/social/feed?followedOnly=${followedOnly}`),
   following: () => request<{ researchers: number[]; groups: string[] }>("/api/social/following"),
-  followResearcher: (id: number) => request<void>(`/api/social/researchers/${id}/follow`, { method: "POST" }),
+  userTopics: (id: number) => request<string[]>(`/api/social/researchers/${id}/topics`),
+  followResearcher: (id: number, topics?: string[]) => request<void>(`/api/social/researchers/${id}/follow`, { method: "POST", ...(topics && topics.length > 0 ? jsonBody({ topics }) : {}) }),
   unfollowResearcher: (id: number) => request<void>(`/api/social/researchers/${id}/follow`, { method: "DELETE" }),
   followGroup: (id: string) => request<void>(`/api/social/groups/${encodeURIComponent(id)}/follow`, { method: "POST" }),
   unfollowGroup: (id: string) => request<void>(`/api/social/groups/${encodeURIComponent(id)}/follow`, { method: "DELETE" }),
@@ -81,4 +82,21 @@ export const postsApi = {
   create: (id: string, email: string, payload: PostPayload) => request<Post>(`${groupPath(id)}/posts`, { method: "POST", ...jsonBody(payload, requesterHeaders(email)) }),
   update: (id: string, post: number, email: string, payload: PostPayload) => request<Post>(`${groupPath(id)}/posts/${post}`, { method: "PUT", ...jsonBody(payload, requesterHeaders(email)) }),
   remove: (id: string, post: number, email: string) => request<void>(`${groupPath(id)}/posts/${post}`, { method: "DELETE", headers: requesterHeaders(email) }),
+};
+
+export interface MatchSuggestion {
+  id: number;
+  leagueName: string;
+  homeTeam: string;
+  awayTeam: string;
+  matchDate?: string | null;
+  venue?: string | null;
+  status?: string | null;
+  round?: string | null;
+  homeGoals?: number | null;
+  awayGoals?: number | null;
+}
+
+export const matchesApi = {
+  suggestions: () => request<MatchSuggestion[]>("/api/matches/suggestions"),
 };

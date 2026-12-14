@@ -50,6 +50,10 @@ services:
       SMTP_USERNAME: ${SMTP_USERNAME:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       CONFERENCE_API_KEY: ${CONFERENCE_API_KEY:-}
+      SOCCER_API_KEY: ${SOCCER_API_KEY:-}
+      SOCCER_FIXTURE_FROM: ${SOCCER_FIXTURE_FROM:-}
+      SOCCER_FIXTURE_TO: ${SOCCER_FIXTURE_TO:-}
+      SOCCER_FIXTURE_SEASON: ${SOCCER_FIXTURE_SEASON:-}
     depends_on:
       db:
         condition: service_healthy
