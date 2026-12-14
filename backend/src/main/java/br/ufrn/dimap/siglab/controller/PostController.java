@@ -38,14 +38,14 @@ public class PostController {
     @ResponseStatus(HttpStatus.CREATED)
     public Post create(@PathVariable String groupId, @Valid @RequestBody CreatePostRequestDTO body, HttpServletRequest request) {
         return posts.create(groupId, sessionUser.require(request).getEmail(), body.getTitle(), body.getDescription(),
-                body.getContent(), body.getKeywords(), body.getPostType(), body.getKeywords());
+                body.getContent(), body.getTags(), body.getPostType(), body.getKeywords());
     }
 
     @PutMapping("/{postId}")
     public Post update(@PathVariable String groupId, @PathVariable Long postId,
                        @Valid @RequestBody UpdatePostRequestDTO body, HttpServletRequest request) {
         return posts.update(groupId, postId, sessionUser.require(request).getEmail(), body.getTitle(), body.getDescription(),
-                body.getContent(), body.getKeywords(), body.getPostType(), body.getKeywords());
+                body.getContent(), body.getTags(), body.getPostType(), body.getKeywords());
     }
 
     @DeleteMapping("/{postId}")

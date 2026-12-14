@@ -46,18 +46,23 @@ public class PostService {
     @Transactional
     public Post create(String groupId, String email, String title, String summary, String content, String[] tags, String postType, String[] keywords) {
         User leader = checkLeader(groupId, email);
-        Post post = posts.save(Post.builder().title(title).description(summary).content(content).tags(terms(postType, keywords))
+        String[] cleanKeywords = terms(postType, keywords); // valida keywords (ARTIGO exige; OUTROS => [])
+        String[] cleanTags = cleanTags(tags);
+        Post post = posts.save(Post.builder().title(title).description(summary).content(content)
+                .tags(cleanTags).keywords(cleanKeywords)
                 .groupId(groupId).publisherUserId(leader.getId()).postType(postType.toUpperCase(Locale.ROOT)).build());
         indexing.enqueue("POST", post.getId().toString());
         events.publishEvent(new PostPublishedEvent(groupId, post.getId(), leader.getId(), post.getTitle(),
-                post.getDescription(), post.getContent(), post.getTags(), post.getTags()));
+                post.getDescription(), post.getContent(), post.getTags(), post.getKeywords()));
         return post;
     }
 
     @Transactional
     public Post update(String groupId, Long id, String email, String title, String summary, String content, String[] tags, String postType, String[] keywords) {
         checkLeader(groupId, email); Post post = post(groupId, id);
-        post.setTitle(title); post.setDescription(summary); post.setContent(content); post.setTags(terms(postType, keywords)); post.setPostType(postType.toUpperCase(Locale.ROOT));
+        String[] cleanKeywords = terms(postType, keywords);
+        post.setTitle(title); post.setDescription(summary); post.setContent(content);
+        post.setTags(cleanTags(tags)); post.setKeywords(cleanKeywords); post.setPostType(postType.toUpperCase(Locale.ROOT));
         Post saved = posts.save(post); indexing.enqueue("POST", saved.getId().toString()); return saved;
     }
 
@@ -105,6 +110,13 @@ public class PostService {
         }
         if ("OUTROS".equalsIgnoreCase(type)) return new String[0];
         throw new IllegalArgumentException("Tipo de post deve ser ARTIGO ou OUTROS.");
+    }
+
+    private String[] cleanTags(String[] supplied) {
+        if (supplied == null) return new String[0];
+        return Arrays.stream(supplied).filter(s -> s != null && !s.isBlank()).map(String::trim)
+                .collect(java.util.stream.Collectors.toMap(s -> s.toLowerCase(Locale.ROOT), s -> s, (a, b) -> a, LinkedHashMap::new))
+                .values().toArray(String[]::new);
     }
 
     private void checkGroup(String groupId) {
