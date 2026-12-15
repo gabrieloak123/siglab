@@ -51,9 +51,9 @@ class GraphRecommendationTest {
             SELECT id, id || '@example.org' FROM generate_series(1, 8) AS ids(id);
             INSERT INTO research_group VALUES ('shared'), ('a'), ('b'), ('c'), ('d'), ('aa-old');
             INSERT INTO user_research_group VALUES
-                ('1@example.org', 'shared'), ('4@example.org', 'shared'),
-                ('2@example.org', 'a'), ('3@example.org', 'a'),
-                ('2@example.org', 'b'), ('2@example.org', 'c');
+                (1, 'shared'), (4, 'shared'),
+                (2, 'a'), (3, 'a'),
+                (2, 'b'), (2, 'c');
             INSERT INTO researcher_follows VALUES
                 (1, 2, now()), (1, 3, now()),
                 (2, 4, now()), (3, 4, now()), (2, 5, now()),
@@ -82,6 +82,18 @@ class GraphRecommendationTest {
     }
 
     @Test
+    void recommendsMembersOfFollowedGroups() {
+        var jdbc = new JdbcTemplate(database);
+        jdbc.update("INSERT INTO user_research_group VALUES (8, 'd')");
+
+        assertEquals(List.of(4L, 5L, 6L), recommendation.people(1L));
+
+        jdbc.update("INSERT INTO group_follows VALUES (1, 'd', now())");
+
+        assertEquals(List.of(4L, 5L, 8L), recommendation.people(1L));
+    }
+
+    @Test
     void ranksGroupsWithTheirOwnLimitAndExcludesJoinedAndFollowedGroups() {
         assertEquals(List.of("a", "b", "d"), recommendation.groups(1L));
     }
@@ -89,11 +101,25 @@ class GraphRecommendationTest {
     @Test
     void ranksFeedByScoreThenDateThenId() {
         assertEquals(List.of(101L, 103L, 102L, 104L, 105L),
-                recommendation.posts(1L, false));
+                recommendation.posts(1L, false, null, 20).items());
+    }
+
+    @Test
+    void continuesAcrossTiedPostsAndRejectsCursorsFromAnotherFeed() {
+        var first = recommendation.posts(1L, false, null, 4);
+        assertEquals(List.of(101L, 103L, 102L, 104L), first.items());
+
+        var second = recommendation.posts(1L, false, first.nextCursor(), 4);
+        assertEquals(List.of(105L), second.items());
+        org.junit.jupiter.api.Assertions.assertNull(second.nextCursor());
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> recommendation.posts(1L, true, first.nextCursor(), 4));
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> recommendation.posts(2L, false, first.nextCursor(), 4));
     }
 
     @Test
     void followedFeedRequiresFollowingTheAuthorOrGroup() {
-        assertEquals(List.of(101L, 102L), recommendation.posts(1L, true));
+        assertEquals(List.of(101L, 102L), recommendation.posts(1L, true, null, 20).items());
     }
 }

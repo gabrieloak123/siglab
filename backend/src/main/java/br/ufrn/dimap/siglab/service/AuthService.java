@@ -1,5 +1,8 @@
 package br.ufrn.dimap.siglab.service;
 
+import br.ufrn.dimap.siglab.framework.recommendation.RecommendationChange;
+import static br.ufrn.dimap.siglab.framework.recommendation.RecommendationChange.Kind.*;
+import org.springframework.context.ApplicationEventPublisher;
 import br.ufrn.dimap.siglab.dto.GoogleLoginRequest;
 import br.ufrn.dimap.siglab.dto.GooglePreviewResponse;
 import br.ufrn.dimap.siglab.dto.RegistrationRequest;
@@ -23,14 +26,16 @@ public class AuthService {
     private final GoogleIdentityProvider google;
     private final PasswordEncoder encoder;
     private final AccountProfile accountProfile;
+    private final ApplicationEventPublisher events;
 
     public AuthService(UserRepository users, UserService userService, GoogleIdentityProvider google,
-                       PasswordEncoder encoder, AccountProfile accountProfile) {
+                       PasswordEncoder encoder, AccountProfile accountProfile, ApplicationEventPublisher events) {
         this.users = users;
         this.userService = userService;
         this.google = google;
         this.encoder = encoder;
         this.accountProfile = accountProfile;
+        this.events = events;
     }
 
     @Transactional
@@ -43,6 +48,7 @@ public class AuthService {
                 .build());
 
         accountProfile.create(user.getId(), request.profile());
+        events.publishEvent(new RecommendationChange(PROFILE_CHANGED, user.getId().toString(), user.getId()));
         return user;
     }
 
@@ -73,6 +79,7 @@ public class AuthService {
                     .build());
 
             accountProfile.create(created.getId(), request.profile());
+            events.publishEvent(new RecommendationChange(PROFILE_CHANGED, created.getId().toString(), created.getId()));
             return created;
         });
     }

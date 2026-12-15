@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { PostEditor } from "@/components/posts/PostEditor";
 import { PostLikeButton } from "@/components/posts/PostLikeButton";
 import { AlertBanner } from "@/components/ui/AlertBanner";
@@ -11,6 +11,8 @@ import type { Post, ResearchGroup } from "@/types";
 
 export default function NetworkPostsPage() {
   const [posts, setPosts] = useState<Post[]>([]);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const feedRequest = useRef<AbortController | null>(null);
   const [groups, setGroups] = useState<ResearchGroup[]>([]);
   const [groupId, setGroupId] = useState("");
   const [followedOnly, setFollowedOnly] = useState(false);
@@ -22,13 +24,37 @@ export default function NetworkPostsPage() {
   useEffect(() => {
     queueMicrotask(() => { if (new URLSearchParams(window.location.search).has("create")) setCreating(true); });
   }, []);
-  const load = useCallback(async () => {
+  const load = useCallback(async (cursor?: string) => {
+    feedRequest.current?.abort();
+    const request = new AbortController();
+    feedRequest.current = request;
     setRefreshing(true);
-    try { setPosts(await socialApi.feed(followedOnly)); setError(""); }
-    catch (caught) { setError(messageOf(caught, { api: "Não foi possível carregar os posts.", network: "Falha de conexão." })); }
-    finally { setRefreshing(false); }
+    try {
+      const page = await socialApi.feed(followedOnly, cursor, request.signal);
+      if (request.signal.aborted) return;
+      setPosts(previous => {
+        if (!cursor) return page.items;
+        const existingIds = new Set(previous.map(post => post.id));
+        return [...previous, ...page.items.filter(post => !existingIds.has(post.id))];
+      });
+      setNextCursor(page.nextCursor);
+      setError("");
+    } catch (caught) {
+      if (!request.signal.aborted) {
+        setError(messageOf(caught, { api: "Não foi possível carregar os posts.", network: "Falha de conexão." }));
+      }
+    } finally {
+      if (!request.signal.aborted) setRefreshing(false);
+    }
   }, [followedOnly]);
-  useEffect(() => { void (async () => { await load(); })(); }, [load]);
+  useEffect(() => {
+    queueMicrotask(() => { if (active) void load(); });
+    let active = true;
+    return () => {
+      active = false;
+      feedRequest.current?.abort();
+    };
+  }, [load]);
   useEffect(() => {
     if (!user?.id) return;
     void groupsApi.list().then(async all => {
@@ -54,7 +80,12 @@ export default function NetworkPostsPage() {
       }} />
     </div>}
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <label className="flex gap-2 items-center text-sm"><input type="checkbox" checked={followedOnly} onChange={event => setFollowedOnly(event.target.checked)} /> Recomendações relevantes de pesquisadores ou grupos que sigo</label>
+      <label className="flex gap-2 items-center text-sm"><input type="checkbox" checked={followedOnly} onChange={event => {
+        feedRequest.current?.abort();
+        setPosts([]);
+        setNextCursor(null);
+        setFollowedOnly(event.target.checked);
+      }} /> Recomendações relevantes de pesquisadores ou grupos que sigo</label>
       <button type="button" onClick={() => void load()} disabled={refreshing} className="w-full cursor-pointer rounded border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-100 disabled:cursor-wait disabled:opacity-60 sm:w-auto" aria-label="Recarregar posts">
         <span aria-hidden="true" className={`mr-1 inline-block ${refreshing ? "animate-spin" : ""}`}>↻</span> {refreshing ? "Recarregando..." : "Recarregar posts"}
       </button>
@@ -68,5 +99,7 @@ export default function NetworkPostsPage() {
       <p className="text-xs text-gray-500">{post.keywords?.join(" · ")}</p>
       <PostLikeButton postId={post.id} />
     </article>)}
+    {nextCursor && <button type="button" className="btn-dark" disabled={refreshing}
+      onClick={() => void load(nextCursor)}>Carregar mais</button>}
   </main>;
 }

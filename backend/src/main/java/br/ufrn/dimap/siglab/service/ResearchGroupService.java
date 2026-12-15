@@ -1,5 +1,8 @@
 package br.ufrn.dimap.siglab.service;
 
+import br.ufrn.dimap.siglab.framework.recommendation.RecommendationChange;
+import static br.ufrn.dimap.siglab.framework.recommendation.RecommendationChange.Kind.*;
+import org.springframework.context.ApplicationEventPublisher;
 import br.ufrn.dimap.siglab.dto.GroupMemberDTO;
 import br.ufrn.dimap.siglab.dto.InviteResponseDTO;
 import br.ufrn.dimap.siglab.exception.AccessDeniedException;
@@ -32,7 +35,7 @@ public class ResearchGroupService {
     private final GroupInviteRepository groupInviteRepository;
     private final PasswordEncoder passwordEncoder;
     private final InterestService interests;
-    private final IndexingQueue indexing;
+    private final ApplicationEventPublisher events;
 
     public ResearchGroupService(ResearchGroupRepository researchGroupRepository,
                                 ResearchMembershipRepository memberships,
@@ -40,7 +43,7 @@ public class ResearchGroupService {
                                 UserRepository userRepository,
                                 GroupInviteRepository groupInviteRepository,
                                 PasswordEncoder passwordEncoder,
-                                InterestService interests, IndexingQueue indexing) {
+                                InterestService interests, ApplicationEventPublisher events) {
         this.researchGroupRepository = researchGroupRepository;
         this.memberships = memberships;
         this.research = research;
@@ -48,7 +51,7 @@ public class ResearchGroupService {
         this.groupInviteRepository = groupInviteRepository;
         this.passwordEncoder = passwordEncoder;
         this.interests = interests;
-        this.indexing = indexing;
+        this.events = events;
     }
 
     @Transactional(readOnly = true)
@@ -68,7 +71,7 @@ public class ResearchGroupService {
             }
         }
         ResearchGroup saved = researchGroupRepository.saveAndFlush(researchGroup);
-        indexing.enqueue("GROUP", saved.getGroup_id());
+        events.publishEvent(new RecommendationChange(GROUP_CHANGED, saved.getGroup_id(), null));
         return saved;
     }
 
@@ -95,7 +98,7 @@ public class ResearchGroupService {
                     group.setResearch_fields(interests.three(groupDetails.getResearch_fields()));
                     if (groupDetails.getMembers() != null) group.setMembers(groupDetails.getMembers());
                     ResearchGroup saved = researchGroupRepository.save(group);
-                    indexing.enqueue("GROUP", saved.getGroup_id());
+                    events.publishEvent(new RecommendationChange(GROUP_CHANGED, saved.getGroup_id(), null));
                     return saved;
                 })
                 .orElseThrow(() -> new ResourceNotFoundException("Grupo de pesquisa não encontrado com o ID: " + groupId));
@@ -120,6 +123,7 @@ public class ResearchGroupService {
         groupInviteRepository.deleteByGroupId(groupId);
         memberships.deleteAll(memberships.findByGroupId(groupId));
         researchGroupRepository.deleteById(groupId);
+        events.publishEvent(new RecommendationChange(GROUP_DELETED, groupId, leader.getId()));
     }
 
     @Transactional(readOnly = true)
@@ -157,6 +161,7 @@ public class ResearchGroupService {
         } else {
             research.changeRoles(user.getId(), groupId, roles);
         }
+        events.publishEvent(new RecommendationChange(GROUP_MEMBERSHIP_CHANGED, groupId, user.getId()));
 
         String[] interestAreas = (String[]) research.read(user.getId())
                 .map(p -> p.attributes().get("interest_areas")).orElse(new String[0]);
@@ -177,6 +182,7 @@ public class ResearchGroupService {
                 .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado com o e-mail: " + userEmail));
         if (memberships.existsById(new ResearchMembershipId(target.getId(), groupId))) {
             research.leave(target.getId(), groupId);
+            events.publishEvent(new RecommendationChange(GROUP_MEMBERSHIP_CHANGED, groupId, target.getId()));
         }
     }
 
@@ -217,6 +223,7 @@ public class ResearchGroupService {
                 .orElseThrow(() -> new ResourceNotFoundException("Grupo de pesquisa não encontrado com o ID: " + invite.getGroupId()));
 
         research.join(user.getId(), invite.getGroupId(), Set.of(ResearchProfileDefinition.ROLE_MEMBER));
+        events.publishEvent(new RecommendationChange(GROUP_MEMBERSHIP_CHANGED, invite.getGroupId(), user.getId()));
         invite.setUsed(true);
         groupInviteRepository.save(invite);
 

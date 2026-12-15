@@ -13,7 +13,16 @@ public class FollowRepository {
     public record Follower(Long id, String email, String name, String[] interestAreas) {}
 
     public void user(Long follower, Long followed) {
-        user(follower, followed, null, null);
+        user(follower, followed, null);
+    }
+
+    public void user(Long follower, Long followed, String[] interestAreas) {
+        jdbc.update("""
+            INSERT INTO researcher_follows(follower_id, followed_id, interest_areas)
+            VALUES (?, ?, ?)
+            ON CONFLICT (follower_id, followed_id) DO UPDATE
+              SET interest_areas = EXCLUDED.interest_areas, interest_embedding = NULL
+            """, follower, followed, interestAreas);
     }
 
     public void user(Long follower, Long followed, String[] interestAreas, float[] interestEmbedding) {

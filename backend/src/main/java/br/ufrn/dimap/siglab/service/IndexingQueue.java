@@ -3,9 +3,7 @@ package br.ufrn.dimap.siglab.service;
 import br.ufrn.dimap.siglab.integration.EmbeddingProvider;
 import br.ufrn.dimap.siglab.integration.KeywordExtractor;
 import br.ufrn.dimap.siglab.model.Post;
-import br.ufrn.dimap.siglab.repository.PostLikeRepository;
 import br.ufrn.dimap.siglab.repository.PostRepository;
-import br.ufrn.dimap.siglab.repository.ResearchGroupRepository;
 import br.ufrn.dimap.siglab.repository.UserRepository;
 import br.ufrn.dimap.siglab.repository.VectorRepository;
 import br.ufrn.dimap.siglab.research.ResearchProfileDefinition;
@@ -26,22 +24,20 @@ public class IndexingQueue {
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transaction;
     private final UserRepository users;
-    private final ResearchGroupRepository groups;
     private final PostRepository posts;
     private final VectorRepository vectors;
     private final EmbeddingProvider embeddings;
     private final KeywordExtractor keywords;
-    private final PostLikeRepository likes;
     private final ResearchProfileDefinition research;
     private final boolean indexingEnabled;
 
     public IndexingQueue(JdbcTemplate jdbc, TransactionTemplate transaction, UserRepository users,
-                         ResearchGroupRepository groups, PostRepository posts, VectorRepository vectors,
+                         PostRepository posts, VectorRepository vectors,
                          EmbeddingProvider embeddings, KeywordExtractor keywords,
-                         PostLikeRepository likes, ResearchProfileDefinition research,
+                         ResearchProfileDefinition research,
                          @Value("${INDEXING_ENABLED:true}") boolean indexingEnabled) {
-        this.jdbc = jdbc; this.transaction = transaction; this.users = users; this.groups = groups;
-        this.posts = posts; this.vectors = vectors; this.embeddings = embeddings; this.keywords = keywords; this.likes = likes;
+        this.jdbc = jdbc; this.transaction = transaction; this.users = users;
+        this.posts = posts; this.vectors = vectors; this.embeddings = embeddings; this.keywords = keywords;
         this.research = research;
         this.indexingEnabled = indexingEnabled;
     }
@@ -52,19 +48,15 @@ public class IndexingQueue {
     /** Deve ser chamado na mesma transação que salva a entidade. */
     public void enqueue(String type, String id) {
         if (!indexingEnabled) return;
-        String deleteSql = switch (type) {
-            case "USER" -> "DELETE FROM user_vectors WHERE user_id=?::bigint";
-            case "GROUP" -> "DELETE FROM group_vectors WHERE group_id=?";
-            case "POST" -> "DELETE FROM post_vectors WHERE post_id=?::bigint";
-            default -> throw new IllegalArgumentException("Tipo de indexação inválido.");
-        };
+        if (!"USER".equals(type) && !"POST".equals(type)) {
+            throw new IllegalArgumentException("Tipo de indexação inválido.");
+        }
         jdbc.update("""
             INSERT INTO indexing_jobs(entity_type, entity_id) VALUES (?, ?)
             ON CONFLICT(entity_type, entity_id) DO UPDATE SET version=indexing_jobs.version+1,
               status='PENDING', attempts=0, available_at=now(), lease_until=NULL
             """, type, id);
-        jdbc.update(deleteSql, id);
-        if ("POST".equals(type)) likes.refreshVectorsForPost(Long.valueOf(id));
+        if ("USER".equals(type)) jdbc.update("DELETE FROM user_vectors WHERE user_id=?::bigint", id);
     }
 
     /** Descobre dados legados e seeds sem vetor, sem reabrir trabalhos que falharam. */
@@ -80,13 +72,8 @@ public class IndexingQueue {
             """);
         jdbc.update("""
             INSERT INTO indexing_jobs(entity_type, entity_id)
-            SELECT 'GROUP', g.group_id FROM research_group g LEFT JOIN group_vectors v ON v.group_id=g.group_id
-            WHERE v.group_id IS NULL AND cardinality(g.research_fields)=3 ON CONFLICT DO NOTHING
-            """);
-        jdbc.update("""
-            INSERT INTO indexing_jobs(entity_type, entity_id)
-            SELECT 'POST', p.id::text FROM posts p LEFT JOIN post_vectors v ON v.post_id=p.id
-            WHERE v.post_id IS NULL ON CONFLICT DO NOTHING
+            SELECT 'POST', p.id::text FROM posts p
+            WHERE COALESCE(cardinality(p.keywords), 0) = 0 ON CONFLICT DO NOTHING
             """);
     }
 
@@ -100,7 +87,8 @@ public class IndexingQueue {
             UPDATE indexing_jobs SET status='PROCESSING', lease_until=now()+interval '5 minutes'
             WHERE (entity_type,entity_id) = (
               SELECT entity_type,entity_id FROM indexing_jobs
-              WHERE (status='PENDING' AND available_at<=now()) OR (status='PROCESSING' AND lease_until<now())
+              WHERE entity_type IN ('USER', 'POST')
+                AND ((status='PENDING' AND available_at<=now()) OR (status='PROCESSING' AND lease_until<now()))
               ORDER BY available_at,entity_type,entity_id FOR UPDATE SKIP LOCKED LIMIT 1
             ) RETURNING entity_type,entity_id,version
             """, (rs, n) -> new Job(rs.getString(1), rs.getString(2), rs.getLong(3)));
@@ -129,8 +117,6 @@ public class IndexingQueue {
                 if (text.isBlank()) return null;
                 return new Prepared(embeddings.embed(text), null);
             }).orElse(null);
-            case "GROUP" -> groups.findById(job.id())
-                    .map(group -> new Prepared(embeddings.embed(String.join(", ", group.getResearch_fields())), null)).orElse(null);
             case "POST" -> posts.findById(Long.valueOf(job.id())).map(this::preparePost).orElse(null);
             default -> throw new IllegalArgumentException("Tipo de indexação inválido.");
         };
@@ -140,10 +126,7 @@ public class IndexingQueue {
         String[] terms = post.getKeywords();
         boolean generated = terms == null || terms.length == 0;
         if (generated) terms = keywords.keywords(post.getContent() == null ? post.getTitle() : post.getContent());
-        String summary = post.getDescription();
-        if (summary == null || summary.isBlank()) summary = post.getContent();
-        String text = (String.join(", ", terms) + "\n" + (summary == null ? "" : summary.trim())).trim();
-        return new Prepared(embeddings.embed(text), generated ? terms : null);
+        return new Prepared(null, generated ? terms : null);
     }
 
     private void complete(Job job, Prepared prepared) {
@@ -153,14 +136,11 @@ public class IndexingQueue {
         if (prepared != null) {
             switch (job.type()) {
                 case "USER" -> vectors.user(Long.valueOf(job.id()), prepared.vector());
-                case "GROUP" -> vectors.group(job.id(), prepared.vector());
                 case "POST" -> {
                     if (prepared.generatedKeywords() != null) posts.findById(Long.valueOf(job.id())).ifPresent(post -> {
                         post.setKeywords(prepared.generatedKeywords());
                         posts.save(post);
                     });
-                    vectors.post(Long.valueOf(job.id()), prepared.vector());
-                    likes.refreshVectorsForPost(Long.valueOf(job.id()));
                 }
                 default -> throw new IllegalArgumentException("Tipo de indexação inválido.");
             }

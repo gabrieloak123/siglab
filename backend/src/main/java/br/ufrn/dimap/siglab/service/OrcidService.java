@@ -1,5 +1,8 @@
 package br.ufrn.dimap.siglab.service;
 
+import br.ufrn.dimap.siglab.framework.recommendation.RecommendationChange;
+import static br.ufrn.dimap.siglab.framework.recommendation.RecommendationChange.Kind.*;
+import org.springframework.context.ApplicationEventPublisher;
 import br.ufrn.dimap.siglab.framework.profile.UserProfileRegistry;
 import br.ufrn.dimap.siglab.integration.OrcidIdentityProvider;
 import br.ufrn.dimap.siglab.model.User;
@@ -16,13 +19,15 @@ public class OrcidService {
     private final UserRepository users;
     private final TransactionTemplate transaction;
     private final UserProfileRegistry profiles;
+    private final ApplicationEventPublisher events;
 
     public OrcidService(OrcidIdentityProvider orcid, UserRepository users,
-                        TransactionTemplate transaction, UserProfileRegistry profiles) {
+                        TransactionTemplate transaction, UserProfileRegistry profiles, ApplicationEventPublisher events) {
         this.orcid = orcid;
         this.users = users;
         this.transaction = transaction;
         this.profiles = profiles;
+        this.events = events;
     }
 
     public boolean configured() { return orcid.configured(); }
@@ -35,6 +40,7 @@ public class OrcidService {
             profiles.require(ResearchProfileDefinition.KEY).write(userId, Map.of("orcid", identity.orcid()));
             user.setVerificationLevel("ORCID");
             users.save(user);
+            events.publishEvent(new RecommendationChange(PROFILE_CHANGED, userId.toString(), userId));
         });
     }
 }

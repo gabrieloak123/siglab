@@ -1,5 +1,6 @@
 package br.ufrn.dimap.siglab.service;
 
+import org.springframework.context.ApplicationEventPublisher;
 import br.ufrn.dimap.siglab.dto.AccountResponse;
 import br.ufrn.dimap.siglab.dto.RegistrationRequest;
 import br.ufrn.dimap.siglab.dto.UpdateUserRequest;
@@ -104,8 +105,8 @@ class AccountProfileIntegrationTest {
         var transactions = new DataSourceTransactionManager(database);
         var encoder = new BCryptPasswordEncoder(4);
         accounts = new UserService(users, encoder, mock(IndexingQueue.class),
-                new TransactionTemplate(transactions), registry, profile);
-        var proxy = new ProxyFactory(new AuthService(users, accounts, mock(GoogleIdentityProvider.class), encoder, profile));
+                new TransactionTemplate(transactions), registry, profile, mock(ApplicationEventPublisher.class));
+        var proxy = new ProxyFactory(new AuthService(users, accounts, mock(GoogleIdentityProvider.class), encoder, profile, mock(ApplicationEventPublisher.class)));
         proxy.addAdvice(new TransactionInterceptor(transactions, new AnnotationTransactionAttributeSource()));
         auth = (AuthService) proxy.getProxy();
     }

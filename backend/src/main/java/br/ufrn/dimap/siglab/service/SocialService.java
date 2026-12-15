@@ -1,16 +1,18 @@
 package br.ufrn.dimap.siglab.service;
 
+import br.ufrn.dimap.siglab.framework.recommendation.RecommendationChange;
+import static br.ufrn.dimap.siglab.framework.recommendation.RecommendationChange.Kind.*;
+import org.springframework.context.ApplicationEventPublisher;
+import br.ufrn.dimap.siglab.framework.recommendation.FeedPage;
 import br.ufrn.dimap.siglab.exception.AuthenticationRequiredException;
 import br.ufrn.dimap.siglab.exception.InvalidInterestAreasException;
 import br.ufrn.dimap.siglab.exception.ResourceNotFoundException;
 import br.ufrn.dimap.siglab.framework.profile.UserProfileRegistry;
 import br.ufrn.dimap.siglab.framework.recommendation.SocialRecommendation;
-import br.ufrn.dimap.siglab.integration.EmbeddingProvider;
 import br.ufrn.dimap.siglab.model.Post;
 import br.ufrn.dimap.siglab.model.ResearchGroup;
 import br.ufrn.dimap.siglab.model.User;
 import br.ufrn.dimap.siglab.repository.*;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,20 +23,27 @@ public class SocialService {
     private final UserRepository users;
     private final ResearchGroupRepository groups;
     private final PostRepository posts;
-    private final VectorRepository vectors;
     private final FollowRepository follows;
     private final PostLikeRepository likes;
-    private final EmbeddingProvider embeddings;
     private final UserProfileRegistry profiles;
     private final SocialRecommendation recommendation;
+    private static final int FEED_PAGE_SIZE = 20;
     private final InterestService interests;
+    private final ApplicationEventPublisher events;
 
     public SocialService(UserRepository users, ResearchGroupRepository groups, PostRepository posts,
-                         VectorRepository vectors, FollowRepository follows, PostLikeRepository likes, EmbeddingProvider embeddings,
-                         UserProfileRegistry profiles, SocialRecommendation recommendation, InterestService interests,
-                         @Value("${RECOMMENDATION_MAX_DISTANCE:0.65}") double maxFollowedDistance) {
-        this.users = users; this.groups = groups; this.posts = posts; this.vectors = vectors; this.follows = follows; this.likes = likes; this.embeddings = embeddings;
-        this.profiles = profiles; this.recommendation = recommendation; this.interests = interests;
+                         FollowRepository follows, PostLikeRepository likes, UserProfileRegistry profiles,
+                         SocialRecommendation recommendation, InterestService interests,
+                         ApplicationEventPublisher events) {
+        this.users = users;
+        this.groups = groups;
+        this.posts = posts;
+        this.follows = follows;
+        this.likes = likes;
+        this.profiles = profiles;
+        this.recommendation = recommendation;
+        this.interests = interests;
+        this.events = events;
     }
 
     public Long userId(Object value) {
@@ -50,7 +59,8 @@ public class SocialService {
                 .flatMap(def -> def.publicTopics(targetUser.getId()).stream())
                 .distinct().toList();
         String[] topics = validateFollowTopics(requestedTopics, availableTopics);
-        follows.user(me, target, topics, topics == null ? null : embeddings.embed(String.join(", ", topics)));
+        follows.user(me, target, topics);
+        events.publishEvent(new RecommendationChange(USER_FOLLOW_CHANGED, target.toString(), me));
     }
 
     @Transactional
@@ -73,13 +83,20 @@ public class SocialService {
     public void followGroup(Long me, String target) {
         if (!groups.existsById(target)) throw new ResourceNotFoundException("Grupo não encontrado.");
         follows.group(me, target);
+        events.publishEvent(new RecommendationChange(GROUP_FOLLOW_CHANGED, target, me));
     }
 
     @Transactional
-    public void unfollowUser(Long me, Long target) { follows.unfollowUser(me, target); }
+    public void unfollowUser(Long me, Long target) {
+        follows.unfollowUser(me, target);
+        events.publishEvent(new RecommendationChange(USER_FOLLOW_CHANGED, target.toString(), me));
+    }
 
     @Transactional
-    public void unfollowGroup(Long me, String target) { follows.unfollowGroup(me, target); }
+    public void unfollowGroup(Long me, String target) {
+        follows.unfollowGroup(me, target);
+        events.publishEvent(new RecommendationChange(GROUP_FOLLOW_CHANGED, target, me));
+    }
 
     public List<User> suggestedUsers(Long userId) {
         return recommendation.people(userId).stream()
@@ -91,9 +108,13 @@ public class SocialService {
                 .map(groups::findById).flatMap(Optional::stream).toList();
     }
 
-    public List<Post> feed(Long userId, boolean followedOnly) {
-        return recommendation.posts(userId, followedOnly).stream()
-                .map(posts::findById).flatMap(Optional::stream).toList();
+    @Transactional(readOnly = true)
+    public FeedPage<Post> feed(Long userId, boolean followedOnly, String cursor) {
+        var page = recommendation.posts(userId, followedOnly, cursor, FEED_PAGE_SIZE);
+        var byId = new HashMap<Long, Post>();
+        posts.findAllById(page.items()).forEach(post -> byId.put(post.getId(), post));
+        List<Post> ordered = page.items().stream().map(byId::get).filter(Objects::nonNull).toList();
+        return new FeedPage<>(ordered, page.nextCursor());
     }
 
     @Transactional(readOnly = true)
@@ -121,7 +142,7 @@ public class SocialService {
     public PostLike likePost(Long me, Long postId) {
         if (!posts.existsById(postId)) throw new ResourceNotFoundException("Post não encontrado.");
         likes.like(me, postId);
-        likes.refreshVector(me);
+        events.publishEvent(new RecommendationChange(POST_LIKE_CHANGED, postId.toString(), me));
         return new PostLike(true, likes.count(postId));
     }
 
@@ -129,7 +150,7 @@ public class SocialService {
     public PostLike unlikePost(Long me, Long postId) {
         if (!posts.existsById(postId)) throw new ResourceNotFoundException("Post não encontrado.");
         likes.unlike(me, postId);
-        likes.refreshVector(me);
+        events.publishEvent(new RecommendationChange(POST_LIKE_CHANGED, postId.toString(), me));
         return new PostLike(false, likes.count(postId));
     }
 }

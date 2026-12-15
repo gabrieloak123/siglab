@@ -1,5 +1,7 @@
 package br.ufrn.dimap.siglab.service;
 
+import br.ufrn.dimap.siglab.framework.recommendation.RecommendationChange;
+import static br.ufrn.dimap.siglab.framework.recommendation.RecommendationChange.Kind.*;
 import br.ufrn.dimap.siglab.dto.PostLikeDTO;
 import br.ufrn.dimap.siglab.exception.AccessDeniedException;
 import br.ufrn.dimap.siglab.exception.ResourceNotFoundException;
@@ -53,6 +55,7 @@ public class PostService {
         indexing.enqueue("POST", post.getId().toString());
         events.publishEvent(new PostPublishedEvent(groupId, post.getId(), leader.getId(), post.getTitle(),
                 post.getDescription(), post.getContent(), post.getTags(), post.getTags()));
+        events.publishEvent(new RecommendationChange(POST_CREATED, post.getId().toString(), leader.getId()));
         return post;
     }
 
@@ -60,13 +63,17 @@ public class PostService {
     public Post update(String groupId, Long id, String email, String title, String summary, String content, String[] tags, String postType, String[] keywords) {
         checkLeader(groupId, email); Post post = post(groupId, id);
         post.setTitle(title); post.setDescription(summary); post.setContent(content); post.setTags(terms(postType, keywords)); post.setPostType(postType.toUpperCase(Locale.ROOT));
-        Post saved = posts.save(post); indexing.enqueue("POST", saved.getId().toString()); return saved;
+        Post saved = posts.save(post);
+        indexing.enqueue("POST", saved.getId().toString());
+        events.publishEvent(new RecommendationChange(POST_UPDATED, saved.getId().toString(), null));
+        return saved;
     }
 
     @Transactional
     public void delete(String groupId, Long id, String email) {
         checkLeader(groupId, email); Post post = post(groupId, id);
         indexing.cancel("POST", post.getId().toString()); posts.delete(post);
+        events.publishEvent(new RecommendationChange(POST_DELETED, id.toString(), null));
     }
 
     @Transactional
@@ -74,7 +81,7 @@ public class PostService {
         checkReader(email); post(groupId, postId);
         User user = users.findByEmail(email).orElseThrow();
         likes.like(user.getId(), postId);
-        likes.refreshVector(user.getId());
+        events.publishEvent(new RecommendationChange(POST_LIKE_CHANGED, postId.toString(), user.getId()));
         return new PostLikeDTO(likes.count(postId), true);
     }
 
@@ -83,7 +90,7 @@ public class PostService {
         checkReader(email); post(groupId, postId);
         User user = users.findByEmail(email).orElseThrow();
         likes.unlike(user.getId(), postId);
-        likes.refreshVector(user.getId());
+        events.publishEvent(new RecommendationChange(POST_LIKE_CHANGED, postId.toString(), user.getId()));
         return new PostLikeDTO(likes.count(postId), false);
     }
 

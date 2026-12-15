@@ -1,5 +1,8 @@
 package br.ufrn.dimap.siglab.service;
 
+import br.ufrn.dimap.siglab.framework.recommendation.RecommendationChange;
+import static br.ufrn.dimap.siglab.framework.recommendation.RecommendationChange.Kind.*;
+import org.springframework.context.ApplicationEventPublisher;
 import br.ufrn.dimap.siglab.dto.UpdateUserRequest;
 import br.ufrn.dimap.siglab.exception.AccessDeniedException;
 import br.ufrn.dimap.siglab.exception.ConflictException;
@@ -25,15 +28,18 @@ public class UserService {
     private final TransactionTemplate transaction;
     private final UserProfileRegistry profiles;
     private final AccountProfile accountProfile;
+    private final ApplicationEventPublisher events;
 
     public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder, IndexingQueue indexing,
-                       TransactionTemplate transaction, UserProfileRegistry profiles, AccountProfile accountProfile) {
+                       TransactionTemplate transaction, UserProfileRegistry profiles, AccountProfile accountProfile,
+                       ApplicationEventPublisher events) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.indexing = indexing;
         this.transaction = transaction;
         this.profiles = profiles;
         this.accountProfile = accountProfile;
+        this.events = events;
     }
 
     @Transactional(readOnly = true)
@@ -81,6 +87,7 @@ public class UserService {
             User saved = userRepository.save(user);
 
             accountProfile.update(id, userDetails.profile());
+            events.publishEvent(new RecommendationChange(PROFILE_CHANGED, id.toString(), id));
 
             indexing.enqueue("USER", saved.getId().toString());
             return saved;
@@ -101,5 +108,6 @@ public class UserService {
 
         profiles.all().forEach(profile -> profile.beforeUserDeleted(id));
         userRepository.deleteById(id);
+        events.publishEvent(new RecommendationChange(PROFILE_DELETED, id.toString(), id));
     }
 }

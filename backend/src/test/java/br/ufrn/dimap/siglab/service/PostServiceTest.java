@@ -2,6 +2,7 @@ package br.ufrn.dimap.siglab.service;
 
 import br.ufrn.dimap.siglab.exception.ResourceNotFoundException;
 import br.ufrn.dimap.siglab.model.Post;
+import br.ufrn.dimap.siglab.framework.recommendation.RecommendationChange;
 import br.ufrn.dimap.siglab.model.User;
 import br.ufrn.dimap.siglab.repository.*;
 import br.ufrn.dimap.siglab.research.ResearchProfileDefinition;
@@ -62,9 +63,10 @@ class PostServiceTest {
         leader();
         when(posts.save(any(Post.class))).thenAnswer(invocation -> { Post post = invocation.getArgument(0); post.setId(9L); return post; });
         service.create("lab", "leader@lab.org", "Título", "s", "Corpo", new String[0], "OUTROS", new String[0]);
-        ArgumentCaptor<Object> event = ArgumentCaptor.forClass(Object.class);
+        ArgumentCaptor<PostPublishedEvent> event = ArgumentCaptor.forClass(PostPublishedEvent.class);
         verify(events).publishEvent(event.capture());
-        PostPublishedEvent published = (PostPublishedEvent) event.getValue();
+        PostPublishedEvent published = event.getValue();
+        verify(events).publishEvent(new RecommendationChange(RecommendationChange.Kind.POST_CREATED, "9", published.publisherUserId()));
         assertEquals("lab", published.groupId());
         assertEquals(9L, published.postId());
     }

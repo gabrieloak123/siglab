@@ -74,7 +74,11 @@ export const socialApi = {
     if (params.country) query.set("country", params.country);
     return request<ConferenceSuggestion[]>(`/api/social/conferences/search?${query.toString()}`);
   },
-  feed: (followedOnly = false) => request<Post[]>(`/api/social/feed?followedOnly=${followedOnly}`),
+  feed: (followedOnly: boolean, cursor?: string, signal?: AbortSignal) => {
+    const query = new URLSearchParams({ followedOnly: String(followedOnly) });
+    if (cursor) query.set("cursor", cursor);
+    return request<{ items: Post[]; nextCursor: string | null }>(`/api/social/feed?${query}`, { signal });
+  },
   following: () => request<{ researchers: number[]; groups: string[] }>("/api/social/following"),
   followResearcher: (id: number) => request<void>(`/api/social/researchers/${id}/follow`, { method: "POST" }),
   unfollowResearcher: (id: number) => request<void>(`/api/social/researchers/${id}/follow`, { method: "DELETE" }),

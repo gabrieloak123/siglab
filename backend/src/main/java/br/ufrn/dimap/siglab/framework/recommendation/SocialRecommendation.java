@@ -5,5 +5,7 @@ import java.util.List;
 public interface SocialRecommendation {
     List<Long> people(Long userId);
     List<String> groups(Long userId);
-    List<Long> posts(Long userId, boolean followedOnly);
+    FeedPage<Long> posts(Long userId, boolean followedOnly, String cursor, int pageSize);
+
+    default void onChange(RecommendationChange change) {}
 }

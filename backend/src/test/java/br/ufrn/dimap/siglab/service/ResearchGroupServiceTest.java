@@ -1,5 +1,7 @@
 package br.ufrn.dimap.siglab.service;
 
+import org.springframework.context.ApplicationEventPublisher;
+import br.ufrn.dimap.siglab.framework.recommendation.RecommendationChange;
 import br.ufrn.dimap.siglab.exception.GroupMustHaveLeaderException;
 import br.ufrn.dimap.siglab.model.ResearchGroup;
 import br.ufrn.dimap.siglab.model.User;
@@ -31,17 +33,17 @@ class ResearchGroupServiceTest {
     @Mock GroupInviteRepository invites;
     @Mock PasswordEncoder encoder;
     @Mock InterestService interests;
-    @Mock IndexingQueue indexing;
+    @Mock ApplicationEventPublisher events;
 
-    @Test void flushesGroupBeforeWritingVectorForeignKey() {
+    @Test void publishesGroupChangeAfterSaving() {
         String[] fields = {"IA", "Robótica", "Visão"};
         ResearchGroup group = ResearchGroup.builder().group_id("lab").name("Lab").research_fields(fields).build();
         when(interests.three(fields)).thenReturn(fields);
         when(groups.saveAndFlush(group)).thenReturn(group);
-        new ResearchGroupService(groups, members, research, users, invites, encoder, interests, indexing).save(group);
-        InOrder order = inOrder(groups, indexing);
+        new ResearchGroupService(groups, members, research, users, invites, encoder, interests, events).save(group);
+        InOrder order = inOrder(groups, events);
         order.verify(groups).saveAndFlush(group);
-        order.verify(indexing).enqueue("GROUP", "lab");
+        order.verify(events).publishEvent(new RecommendationChange(RecommendationChange.Kind.GROUP_CHANGED, "lab", null));
     }
 
     @Test void refusesToDemoteTheLastLeader() {
@@ -54,7 +56,7 @@ class ResearchGroupServiceTest {
         when(research.changeRoles(1L, "lab", Set.of(ResearchProfileDefinition.ROLE_MEMBER)))
                 .thenThrow(new GroupMustHaveLeaderException("O grupo deve manter pelo menos um líder."));
 
-        var service = new ResearchGroupService(groups, members, research, users, invites, encoder, interests, indexing);
+        var service = new ResearchGroupService(groups, members, research, users, invites, encoder, interests, events);
         assertThrows(GroupMustHaveLeaderException.class,
                 () -> service.setMemberLeadership("lab", "leader@example.com", false));
     }

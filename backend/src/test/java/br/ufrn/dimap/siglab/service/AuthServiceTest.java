@@ -1,5 +1,6 @@
 package br.ufrn.dimap.siglab.service;
 
+import org.springframework.context.ApplicationEventPublisher;
 import br.ufrn.dimap.siglab.dto.GoogleLoginRequest;
 import br.ufrn.dimap.siglab.dto.RegistrationRequest;
 import br.ufrn.dimap.siglab.framework.profile.AccountProfile;
@@ -29,7 +30,7 @@ class AuthServiceTest {
     @Mock AccountProfile profiles;
     AuthService service;
 
-    @BeforeEach void setup() { service = new AuthService(users, userService, google, encoder, profiles); }
+    @BeforeEach void setup() { service = new AuthService(users, userService, google, encoder, profiles, mock(ApplicationEventPublisher.class)); }
 
     @Test void registersWithoutScholarAuthorId() {
         var manual = Map.<String, Object>of("interest_areas", List.of("IA", "Robótica", "Visão"));
