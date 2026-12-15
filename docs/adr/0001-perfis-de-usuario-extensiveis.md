@@ -52,9 +52,12 @@ quebrar o contrato.
 
 ### Compatibilidade
 
-A API atual continuará expondo `interest_areas`, `authorId`, `orcid` e
-`groups` por meio de DTO/view assembler do domínio de pesquisa. A entidade
-`User` não expõe mais esses campos.
+As representações públicas continuam expondo os campos em seu formato
+original pelo DTO do domínio de pesquisa. Nos fluxos de conta, a aplicação
+escolhe um perfil padrão e a API recebe e devolve seus atributos no objeto
+`profile`. A definição do perfil valida a entrada de conta. Na edição,
+atributos omitidos são preservados. Conta e perfil são gravados na mesma
+transação.
 
 ## Alternativas consideradas
 

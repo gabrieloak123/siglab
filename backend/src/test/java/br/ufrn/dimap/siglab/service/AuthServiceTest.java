@@ -2,11 +2,10 @@ package br.ufrn.dimap.siglab.service;
 
 import br.ufrn.dimap.siglab.dto.GoogleLoginRequest;
 import br.ufrn.dimap.siglab.dto.RegistrationRequest;
-import br.ufrn.dimap.siglab.framework.profile.UserProfileRegistry;
+import br.ufrn.dimap.siglab.framework.profile.AccountProfile;
 import br.ufrn.dimap.siglab.integration.GoogleIdentityClient;
 import br.ufrn.dimap.siglab.model.User;
 import br.ufrn.dimap.siglab.repository.UserRepository;
-import br.ufrn.dimap.siglab.research.ResearchProfileDefinition;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -14,6 +13,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -26,29 +26,31 @@ class AuthServiceTest {
     @Mock UserService userService;
     @Mock GoogleIdentityClient google;
     @Mock PasswordEncoder encoder;
-    @Mock UserProfileRegistry profiles;
-    @Mock ResearchProfileDefinition research;
+    @Mock AccountProfile profiles;
     AuthService service;
 
     @BeforeEach void setup() { service = new AuthService(users, userService, google, encoder, profiles); }
 
     @Test void registersWithoutScholarAuthorId() {
-        String[] manual = {"IA", "Robótica", "Visão"};
+        var manual = Map.<String, Object>of("interest_areas", List.of("IA", "Robótica", "Visão"));
         when(userService.save(any(User.class))).thenAnswer(invocation -> {
             User u = invocation.getArgument(0); u.setId(7L); return u;
         });
-        when(profiles.require(ResearchProfileDefinition.KEY)).thenReturn(research);
 
-        User created = service.register(new RegistrationRequest("Ada", "ada@lab.org", "secret", null, manual));
+        User created = service.register(new RegistrationRequest("Ada", "ada@lab.org", "secret", manual));
 
         assertEquals(7L, created.getId());
-        verify(research).write(7L, Map.of("interest_areas", manual));
+        verify(profiles).create(7L, manual);
     }
 
-    @Test void rejectsScholarAuthorIdBeforeOrcidAuthentication() {
-        assertThrows(IllegalArgumentException.class, () -> service.register(
-                new RegistrationRequest("Ada", "ada@lab.org", "secret", "scholar-id", new String[]{"IA", "Robótica", "Visão"})));
-        verifyNoInteractions(userService);
+    @Test void existingGoogleAccountKeepsItsProfile() {
+        User existing = User.builder().id(8L).googleSubject("sub").build();
+        when(google.verify("credential")).thenReturn(
+                new GoogleIdentityClient.Identity("sub", "ada@ufrn.br", "Ada", "ufrn.br"));
+        when(users.findByGoogleSubject("sub")).thenReturn(Optional.of(existing));
+
+        assertSame(existing, service.google(new GoogleLoginRequest("credential", Map.of("department", "outdated"))));
+        verifyNoInteractions(profiles);
     }
 
     @Test void rejectsWrongPassword() {
@@ -82,16 +84,15 @@ class AuthServiceTest {
     }
 
     @Test void marksManagedGoogleAccountAsInstitutional() {
-        String[] manual = {"IA", "Robótica", "Visão"};
+        var manual = Map.<String, Object>of("interest_areas", List.of("IA", "Robótica", "Visão"));
         when(google.verify("credential")).thenReturn(new GoogleIdentityClient.Identity("sub", "ada@ufrn.br", "Ada", "ufrn.br"));
         when(users.findByGoogleSubject("sub")).thenReturn(Optional.empty());
         when(userService.save(any(User.class))).thenAnswer(invocation -> { User u = invocation.getArgument(0); u.setId(8L); return u; });
-        when(profiles.require(ResearchProfileDefinition.KEY)).thenReturn(research);
 
-        User created = service.google(new GoogleLoginRequest("credential", null, manual));
+        User created = service.google(new GoogleLoginRequest("credential", manual));
 
         assertEquals("INSTITUCIONAL", created.getVerificationLevel());
         assertEquals("ufrn.br", created.getInstitutionalDomain());
-        verify(research).write(8L, Map.of("interest_areas", manual));
+        verify(profiles).create(8L, manual);
     }
 }

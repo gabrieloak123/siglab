@@ -69,6 +69,29 @@ public class ResearchProfileDefinition implements UserProfileDefinition {
 
     @Override
     @Transactional
+    public ProfileSnapshot writeFromAccount(Long userId, Map<String, Object> attributes) {
+        for (var entry : attributes.entrySet()) {
+            Object value = entry.getValue();
+            switch (entry.getKey()) {
+                case "interest_areas" -> {
+                    if (value != null && (!(value instanceof List<?> areas)
+                            || !areas.stream().allMatch(String.class::isInstance))) {
+                        throw new IllegalArgumentException("interest_areas deve ser uma lista de textos.");
+                    }
+                }
+                case "authorId" -> {
+                    if (value != null && (!(value instanceof String authorId) || authorId.trim().length() > 255)) {
+                        throw new IllegalArgumentException("authorId deve ser um texto de até 255 caracteres.");
+                    }
+                }
+                default -> throw new IllegalArgumentException("Atributo de perfil não editável: " + entry.getKey());
+            }
+        }
+        return write(userId, attributes);
+    }
+
+    @Override
+    @Transactional
     public ProfileSnapshot write(Long userId, Map<String, Object> values) {
         User user = users.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException(

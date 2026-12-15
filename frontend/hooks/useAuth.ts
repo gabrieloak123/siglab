@@ -77,7 +77,7 @@ export const useAuth = (feedback: Feedback): UseAuth => {
         name: payload.name.trim(),
         email: payload.email.trim(),
         password: payload.password,
-        interestAreas: payload.interest_areas,
+        profile: { interest_areas: payload.interest_areas },
       });
 
       setUser(newUser);
@@ -143,8 +143,7 @@ export const useAuth = (feedback: Feedback): UseAuth => {
       const updatedUser = await usersApi.update(user.id, {
         name: payload.name.trim(),
         email: payload.email.trim(),
-        interest_areas: payload.interest_areas,
-        authorId: payload.authorId,
+        profile: { interest_areas: payload.interest_areas, authorId: payload.authorId },
         ...(payload.password?.trim()
           ? { password: payload.password.trim() }
           : {}),

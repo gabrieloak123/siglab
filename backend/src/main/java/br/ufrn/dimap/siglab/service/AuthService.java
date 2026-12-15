@@ -6,15 +6,14 @@ import br.ufrn.dimap.siglab.dto.RegistrationRequest;
 import br.ufrn.dimap.siglab.exception.AccessDeniedException;
 import br.ufrn.dimap.siglab.exception.AuthenticationRequiredException;
 import br.ufrn.dimap.siglab.exception.ConflictException;
-import br.ufrn.dimap.siglab.framework.profile.UserProfileRegistry;
+import br.ufrn.dimap.siglab.framework.profile.AccountProfile;
 import br.ufrn.dimap.siglab.integration.GoogleIdentityProvider;
 import br.ufrn.dimap.siglab.model.User;
 import br.ufrn.dimap.siglab.repository.UserRepository;
-import br.ufrn.dimap.siglab.research.ResearchProfileDefinition;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -23,20 +22,19 @@ public class AuthService {
     private final UserService userService;
     private final GoogleIdentityProvider google;
     private final PasswordEncoder encoder;
-    private final UserProfileRegistry profiles;
+    private final AccountProfile accountProfile;
 
     public AuthService(UserRepository users, UserService userService, GoogleIdentityProvider google,
-                       PasswordEncoder encoder, UserProfileRegistry profiles) {
+                       PasswordEncoder encoder, AccountProfile accountProfile) {
         this.users = users;
         this.userService = userService;
         this.google = google;
         this.encoder = encoder;
-        this.profiles = profiles;
+        this.accountProfile = accountProfile;
     }
 
+    @Transactional
     public User register(RegistrationRequest request) {
-        if (request.authorId() != null && !request.authorId().isBlank())
-            throw new IllegalArgumentException("Vincule o ORCID antes de informar o author_id.");
 
         User user = userService.save(User.builder()
                 .name(request.name().trim())
@@ -44,8 +42,7 @@ public class AuthService {
                 .password(request.password())
                 .build());
 
-        profiles.require(ResearchProfileDefinition.KEY).write(user.getId(), Map.of(
-                "interest_areas", request.interestAreas() == null ? new String[0] : request.interestAreas()));
+        accountProfile.create(user.getId(), request.profile());
         return user;
     }
 
@@ -57,13 +54,12 @@ public class AuthService {
         return user;
     }
 
+    @Transactional
     public User google(GoogleLoginRequest request) {
         var identity = google.verify(request.credential());
         return users.findByGoogleSubject(identity.subject()).orElseGet(() -> {
             if (users.existsByEmailIgnoreCase(identity.email()))
                 throw new ConflictException("Já existe uma conta com este e-mail. Entre com senha antes de vincular Google.");
-            if (request.authorId() != null && !request.authorId().isBlank())
-                throw new IllegalArgumentException("Vincule o ORCID antes de informar o author_id.");
             String level = identity.hostedDomain() == null || identity.hostedDomain().isBlank()
                     ? "NAO_VERIFICADO" : "INSTITUCIONAL";
 
@@ -76,8 +72,7 @@ public class AuthService {
                     .verificationLevel(level)
                     .build());
 
-            profiles.require(ResearchProfileDefinition.KEY).write(created.getId(), Map.of(
-                    "interest_areas", request.interestAreas() == null ? new String[0] : request.interestAreas()));
+            accountProfile.create(created.getId(), request.profile());
             return created;
         });
     }

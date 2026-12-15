@@ -26,20 +26,39 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
 }
+type ResearchProfile = {
+  interest_areas?: string[];
+  authorId?: string | null;
+  orcid?: string | null;
+};
+type AccountResponse = Omit<User, keyof ResearchProfile> & { profile: ResearchProfile };
+type AccountWrite = Pick<User, "name" | "email" | "password"> & {
+  profile?: Omit<ResearchProfile, "orcid">;
+};
+
+async function requestAccount(path: string, init?: RequestInit): Promise<User> {
+  const { profile, ...account } = await request<AccountResponse>(path, init);
+  return {
+    ...account,
+    interest_areas: profile.interest_areas,
+    authorId: profile.authorId ?? undefined,
+    orcid: profile.orcid ?? undefined,
+  };
+}
 export const usersApi = {
   list: () => request<User[]>("/api/users"),
   findByEmail: async (email: string) => (await usersApi.list()).find(user => isSameEmail(user.email, email)) ?? null,
-  create: (payload: Omit<User, "id">) => request<User>("/api/users", { method: "POST", ...jsonBody(payload) }),
-  update: (id: number, payload: Partial<User>) => request<User>(`/api/users/${id}`, { method: "PUT", ...jsonBody(payload) }),
+  create: (payload: AccountWrite) => requestAccount("/api/users", { method: "POST", ...jsonBody(payload) }),
+  update: (id: number, payload: AccountWrite) => requestAccount(`/api/users/${id}`, { method: "PUT", ...jsonBody(payload) }),
   remove: (id: number, password: string) => request<void>(`/api/users/${id}?password=${encodeURIComponent(password)}`, { method: "DELETE" }),
 };
 export const authApi = {
-  me: () => request<User>("/api/auth/me"),
-  login: (email: string, password: string) => request<User>("/api/auth/login", { method: "POST", ...jsonBody({ email, password }) }),
-  register: (payload: { name: string; email: string; password: string; interestAreas: string[] }) => request<User>("/api/auth/register", { method: "POST", ...jsonBody(payload) }),
-  google: (credential: string, interestAreas: string[]) => request<User>("/api/auth/google", { method: "POST", ...jsonBody({ credential, interestAreas }) }),
+  me: () => requestAccount("/api/auth/me"),
+  login: (email: string, password: string) => requestAccount("/api/auth/login", { method: "POST", ...jsonBody({ email, password }) }),
+  register: (payload: AccountWrite & { password: string }) => requestAccount("/api/auth/register", { method: "POST", ...jsonBody(payload) }),
+  google: (credential: string, interestAreas: string[]) => requestAccount("/api/auth/google", { method: "POST", ...jsonBody({ credential, profile: { interest_areas: interestAreas } }) }),
   googlePreview: (credential: string) => request<GooglePreview>("/api/auth/google/preview", { method: "POST", ...jsonBody({ credential }) }),
-  linkGoogle: (credential: string) => request<User>("/api/auth/google/link", { method: "POST", ...jsonBody({ credential }) }),
+  linkGoogle: (credential: string) => requestAccount("/api/auth/google/link", { method: "POST", ...jsonBody({ credential }) }),
   orcidStatus: () => request<{ configured: boolean }>("/api/auth/orcid/status"),
   logout: () => request<void>("/api/auth/logout", { method: "POST" }),
 };

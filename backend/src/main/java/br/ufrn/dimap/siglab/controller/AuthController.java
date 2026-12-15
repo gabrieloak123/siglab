@@ -2,8 +2,7 @@ package br.ufrn.dimap.siglab.controller;
 
 import br.ufrn.dimap.siglab.dto.*;
 import br.ufrn.dimap.siglab.model.User;
-import br.ufrn.dimap.siglab.research.ResearchUserResponse;
-import br.ufrn.dimap.siglab.research.ResearchUserViewAssembler;
+import br.ufrn.dimap.siglab.framework.profile.AccountProfile;
 import br.ufrn.dimap.siglab.service.AuthService;
 import br.ufrn.dimap.siglab.service.OrcidService;
 import br.ufrn.dimap.siglab.service.SessionUser;
@@ -29,14 +28,14 @@ public class AuthController {
     private final AuthService auth;
     private final SessionUser session;
     private final OrcidService orcid;
-    private final ResearchUserViewAssembler researchUsers;
+    private final AccountProfile accountProfile;
     private final Map<String, PendingOrcid> pending = new ConcurrentHashMap<>();
     private final String frontendBaseUrl;
 
     public AuthController(AuthService auth, SessionUser session, OrcidService orcid,
-                          ResearchUserViewAssembler researchUsers,
+                          AccountProfile accountProfile,
                           @Value("${app.frontend-base-url:http://localhost:3000}") String frontendBaseUrl) {
-        this.auth = auth; this.session = session; this.orcid = orcid; this.researchUsers = researchUsers;
+        this.auth = auth; this.session = session; this.orcid = orcid; this.accountProfile = accountProfile;
         this.frontendBaseUrl = frontendBaseUrl;
     }
 
@@ -63,7 +62,7 @@ public class AuthController {
     @GetMapping("/me")
     public ResponseEntity<?> me(HttpServletRequest request) {
         return session.current(request)
-                .<ResponseEntity<?>>map(user -> ResponseEntity.ok(researchUsers.toResponse(user)))
+                .<ResponseEntity<?>>map(user -> ResponseEntity.ok(AccountResponse.from(user, accountProfile)))
                 .orElseGet(() -> ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message","Não autenticado")));
     }
 
@@ -99,9 +98,9 @@ public class AuthController {
         catch (Exception ex) { return redirect(redirect + "error&reason=" + enc(ex.getMessage())); }
     }
 
-    private ResponseEntity<ResearchUserResponse> authenticated(User user, HttpServletRequest request) {
+    private ResponseEntity<AccountResponse> authenticated(User user, HttpServletRequest request) {
         session.create(request, user);
-        return ResponseEntity.ok(researchUsers.toResponse(user));
+        return ResponseEntity.ok(AccountResponse.from(user, accountProfile));
     }
     private ResponseEntity<Void> redirect(String location) { return ResponseEntity.status(HttpStatus.FOUND).location(URI.create(location)).build(); }
     private String enc(String text) { return URLEncoder.encode(text == null ? "Falha ORCID" : text, StandardCharsets.UTF_8); }

@@ -4,17 +4,16 @@ import br.ufrn.dimap.siglab.dto.UpdateUserRequest;
 import br.ufrn.dimap.siglab.exception.AccessDeniedException;
 import br.ufrn.dimap.siglab.exception.ConflictException;
 import br.ufrn.dimap.siglab.exception.ResourceNotFoundException;
+import br.ufrn.dimap.siglab.framework.profile.AccountProfile;
 import br.ufrn.dimap.siglab.framework.profile.UserProfileRegistry;
 import br.ufrn.dimap.siglab.model.User;
 import br.ufrn.dimap.siglab.repository.UserRepository;
-import br.ufrn.dimap.siglab.research.ResearchProfileDefinition;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 @Service
@@ -25,14 +24,16 @@ public class UserService {
     private final IndexingQueue indexing;
     private final TransactionTemplate transaction;
     private final UserProfileRegistry profiles;
+    private final AccountProfile accountProfile;
 
     public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder, IndexingQueue indexing,
-                       TransactionTemplate transaction, UserProfileRegistry profiles) {
+                       TransactionTemplate transaction, UserProfileRegistry profiles, AccountProfile accountProfile) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.indexing = indexing;
         this.transaction = transaction;
         this.profiles = profiles;
+        this.accountProfile = accountProfile;
     }
 
     @Transactional(readOnly = true)
@@ -79,9 +80,7 @@ public class UserService {
             }
             User saved = userRepository.save(user);
 
-            profiles.require(ResearchProfileDefinition.KEY).write(id, Map.of(
-                    "interest_areas", userDetails.interestAreas() == null ? new String[0] : userDetails.interestAreas(),
-                    "authorId", userDetails.authorId() == null ? "" : userDetails.authorId()));
+            accountProfile.update(id, userDetails.profile());
 
             indexing.enqueue("USER", saved.getId().toString());
             return saved;

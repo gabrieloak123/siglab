@@ -27,6 +27,10 @@ public interface UserProfileDefinition {
 
     ProfileSnapshot write(Long userId, Map<String, Object> values);
 
+    default ProfileSnapshot writeFromAccount(Long userId, Map<String, Object> attributes) {
+        return write(userId, attributes);
+    }
+
     List<MembershipSnapshot> membershipsOf(Long userId);
 
     List<MembershipSnapshot> membersOf(String scopeId);
