@@ -78,3 +78,6 @@ CREATE TABLE IF NOT EXISTS posts (
 
 CREATE INDEX IF NOT EXISTS posts_by_author_and_date ON posts (publisher_user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS posts_by_group_and_date ON posts (group_id, created_at DESC);
+
+ALTER TABLE book_group_members
+    ADD COLUMN IF NOT EXISTS is_leader BOOLEAN NOT NULL DEFAULT FALSE;

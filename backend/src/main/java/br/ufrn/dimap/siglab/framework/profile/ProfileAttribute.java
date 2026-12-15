@@ -10,6 +10,7 @@ public record ProfileAttribute(
     public enum Kind {
         TEXT,
         TEXT_LIST,
+        NUMBER_LIST,
         NUMBER,
         BOOLEAN,
         URL
