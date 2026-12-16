@@ -38,7 +38,10 @@ frontend/.vscode/
 # ============================================================
 
 # Maven
-backend/target/*
+/backend/target/
+/books-app/target/
+/research-app/target/
+/social-framework/target/
 backend/.mvn/wrapper/maven-wrapper.jar
 
 # Build

@@ -3,15 +3,12 @@
 	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
 	<modelVersion>4.0.0</modelVersion>
 	<parent>
-		<groupId>org.springframework.boot</groupId>
-		<artifactId>spring-boot-starter-parent</artifactId>
-		<version>4.1.1</version>
-		<relativePath/> <!-- lookup parent from repository -->
+		<groupId>br.ufrn.dimap</groupId>
+		<artifactId>social-applications</artifactId>
+		<version>0.0.1-SNAPSHOT</version>
 	</parent>
-	<groupId>br.ufrn.dimap</groupId>
 	<artifactId>siglab</artifactId>
-	<version>0.0.1-SNAPSHOT</version>
-	<name/>
+	<name>Futebol</name>
 	<description/>
 	<url/>
 	<licenses>
@@ -30,6 +27,10 @@
 		<java.version>25</java.version>
 	</properties>
 	<dependencies>
+        <dependency>
+            <groupId>br.ufrn.dimap</groupId>
+            <artifactId>social-framework</artifactId>
+        </dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-devtools</artifactId>

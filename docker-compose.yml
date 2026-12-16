@@ -22,9 +22,9 @@ services:
     container_name: siglab-backend
     working_dir: /app
     volumes:
-      - ./backend:/app:z
+      - .:/app:z
       - ~/.m2:/root/.m2:z
-    command: mvn spring-boot:run
+    command: sh -c "mvn -pl backend -am -DskipTests package && exec java -jar backend/target/siglab-0.0.1-SNAPSHOT.jar"
     ports:
       - "8080:8080"
     environment:

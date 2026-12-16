@@ -7,6 +7,21 @@ To run
 docker compose up --build
 ```
 
+## Build das aplicações
+
+Com JDK 25, execute `./backend/mvnw -DskipTests package` na raiz. O reator
+empacota `social-framework` uma vez e compila os três backends usando o mesmo
+artefato. Para selecionar uma aplicação com suas dependências, use
+`./backend/mvnw -pl backend -am -DskipTests package` e substitua `backend`
+por `research-app` ou `books-app` conforme a aplicação. Os JARs executáveis
+ficam no diretório `target` de cada aplicação.
+
+O backend de futebol fica em `backend`. O módulo `research-app` usa o backend
+de `fase-2-sprint-2` e o módulo `books-app` incorpora o backend de `fase-3-livros`.
+Execute cada aplicação com seu próprio banco e a configuração do módulo. Futebol
+e pesquisa usam as variáveis `SPRING_DATASOURCE_*`. Livros usa
+`BOOKS_DATABASE_URL`, `BOOKS_DATABASE_USER` e `BOOKS_DATABASE_PASSWORD`.
+
 ## Sprint 3: rede e recomendações
 
 Copie `.env-example` para `.env` e configure `SERPAPI_KEY`, `CLOUDFLARE_ACCOUNT_ID`,
