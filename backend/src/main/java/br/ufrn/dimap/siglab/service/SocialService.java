@@ -5,6 +5,7 @@ import br.ufrn.dimap.siglab.exception.InvalidInterestAreasException;
 import br.ufrn.dimap.siglab.exception.ResourceNotFoundException;
 import br.ufrn.dimap.siglab.fan.FanProfileDefinition;
 import br.ufrn.dimap.siglab.framework.profile.UserProfileRegistry;
+import br.ufrn.dimap.siglab.framework.recommendation.FeedPage;
 import br.ufrn.dimap.siglab.framework.recommendation.SocialRecommendation;
 import br.ufrn.dimap.siglab.integration.EmbeddingProvider;
 import br.ufrn.dimap.siglab.model.FanGroup;
@@ -119,8 +120,14 @@ public class SocialService {
         return recommendation.groups(userId).stream().map(groups::findById).flatMap(Optional::stream).toList();
     }
 
-    public List<Post> feed(Long userId, boolean followedOnly) {
-        return recommendation.posts(userId, followedOnly).stream().map(posts::findById).flatMap(Optional::stream).toList();
+    @Transactional(readOnly = true)
+    public FeedPage<Post> feed(Long userId, boolean followedOnly, String cursor) {
+        var page = recommendation.posts(userId, followedOnly, cursor, 20);
+        var byId = new HashMap<Long, Post>();
+        posts.findAllById(page.items()).forEach(post -> byId.put(post.getId(), post));
+        return new FeedPage<>(
+                page.items().stream().map(byId::get).filter(Objects::nonNull).toList(),
+                page.nextCursor());
     }
 
     @Transactional(readOnly = true)

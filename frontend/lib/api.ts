@@ -47,7 +47,11 @@ export const socialApi = {
   discoverInterests: (postIds: number[]) => request<{ interestAreas: string[] }>("/api/social/discover-interests", { method: "POST", ...jsonBody({ postIds }) }),
   researchers: () => request<User[]>("/api/social/suggestions/researchers"),
   groups: () => request<FanGroup[]>("/api/social/suggestions/groups"),
-  feed: (followedOnly = false) => request<Post[]>(`/api/social/feed?followedOnly=${followedOnly}`),
+  feed: (followedOnly = false, cursor?: string) => {
+    const query = new URLSearchParams({ followedOnly: String(followedOnly) });
+    if (cursor) query.set("cursor", cursor);
+    return request<{ items: Post[]; nextCursor: string | null }>(`/api/social/feed?${query}`);
+  },
   following: () => request<{ researchers: number[]; groups: string[] }>("/api/social/following"),
   userTopics: (id: number) => request<string[]>(`/api/social/researchers/${id}/topics`),
   followResearcher: (id: number, topics?: string[]) => request<void>(`/api/social/researchers/${id}/follow`, { method: "POST", ...(topics && topics.length > 0 ? jsonBody({ topics }) : {}) }),

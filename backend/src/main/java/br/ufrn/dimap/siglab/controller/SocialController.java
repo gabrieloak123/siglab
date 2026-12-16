@@ -2,6 +2,7 @@ package br.ufrn.dimap.siglab.controller;
 
 import br.ufrn.dimap.siglab.dto.DiscoveryRequest;
 import br.ufrn.dimap.siglab.dto.DiscoveryResponse;
+import br.ufrn.dimap.siglab.framework.recommendation.FeedPage;
 import br.ufrn.dimap.siglab.model.FanGroup;
 import br.ufrn.dimap.siglab.model.Post;
 import br.ufrn.dimap.siglab.model.User;
@@ -32,8 +33,10 @@ public class SocialController {
     public List<FanGroup> suggestedGroups(HttpServletRequest req) { return social.suggestedGroups(me(req)); }
 
     @GetMapping("/feed")
-    public List<Post> feed(HttpServletRequest req, @RequestParam(defaultValue = "false") boolean followedOnly) {
-        return social.feed(me(req), followedOnly);
+    public FeedPage<Post> feed(HttpServletRequest req,
+                               @RequestParam(defaultValue = "false") boolean followedOnly,
+                               @RequestParam(required = false) String cursor) {
+        return social.feed(me(req), followedOnly, cursor);
     }
 
     @GetMapping("/recent-posts")

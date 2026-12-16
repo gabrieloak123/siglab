@@ -1,21 +1,17 @@
 package br.ufrn.dimap.siglab.service;
 
-import br.ufrn.dimap.siglab.framework.recommendation.SocialRecommendation;
 import br.ufrn.dimap.siglab.recommendation.EligibleCandidates;
 import java.util.List;
 import java.util.Map;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
-import org.springframework.stereotype.Service;
 
-@Service
-public class GraphRecommendation implements SocialRecommendation {
+public class GraphRecommendation {
     private final NamedParameterJdbcTemplate jdbc;
 
     public GraphRecommendation(NamedParameterJdbcTemplate jdbc) {
         this.jdbc = jdbc;
     }
 
-    @Override
     public List<Long> people(Long userId) {
         return jdbc.queryForList("""
             WITH eligible AS (%s),
@@ -44,7 +40,6 @@ public class GraphRecommendation implements SocialRecommendation {
             """.formatted(EligibleCandidates.PEOPLE), Map.of("userId", userId), Long.class);
     }
 
-    @Override
     public List<String> groups(Long userId) {
         return jdbc.queryForList("""
             WITH eligible AS (%s),
@@ -66,7 +61,6 @@ public class GraphRecommendation implements SocialRecommendation {
             """.formatted(EligibleCandidates.GROUPS), Map.of("userId", userId), String.class);
     }
 
-    @Override
     public List<Long> posts(Long userId, boolean followedOnly) {
         return jdbc.queryForList("""
             WITH eligible AS (%s),

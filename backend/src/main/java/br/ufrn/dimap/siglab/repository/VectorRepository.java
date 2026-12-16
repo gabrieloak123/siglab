@@ -1,8 +1,14 @@
 package br.ufrn.dimap.siglab.repository;
 
+import br.ufrn.dimap.siglab.recommendation.EligibleCandidates;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
+
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
 
 @Repository
 public class VectorRepository {
@@ -20,9 +26,13 @@ public class VectorRepository {
            LEFT JOIN user_discovery_vectors discovered ON discovered.user_id=u.id) base
          LEFT JOIN user_like_vectors liked ON liked.user_id=base.user_id) mine
         """;
-    public record Suggestion(String type, String id) {}
     private final JdbcTemplate jdbc;
-    public VectorRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    private final NamedParameterJdbcTemplate candidates;
+
+    public VectorRepository(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+        this.candidates = new NamedParameterJdbcTemplate(jdbc);
+    }
 
     public static String literal(float[] vector) {
         if (vector == null || vector.length != 1024) throw new IllegalArgumentException("Vetor deve ter 1024 dimensões.");
@@ -53,50 +63,75 @@ public class VectorRepository {
     public List<Long> missingPosts() {
         return jdbc.queryForList("SELECT p.id FROM posts p LEFT JOIN post_vectors v ON v.post_id=p.id WHERE v.post_id IS NULL", Long.class);
     }
-    public List<Long> suggestedUsers(Long userId) {
-        return suggestions(userId).stream().filter(s -> s.type().equals("user"))
-                .map(s -> Long.valueOf(s.id())).toList();
-    }
-    public List<String> suggestedGroups(Long userId) {
-        return jdbc.queryForList("""
-            SELECT g.group_id
-            FROM fan_group g JOIN group_vectors v ON v.group_id=g.group_id JOIN %s ON mine.user_id=? AND mine.embedding IS NOT NULL
-            WHERE NOT EXISTS(SELECT 1 FROM group_follows f WHERE f.follower_id=? AND f.group_id=g.group_id)
-              AND NOT EXISTS(SELECT 1 FROM user_fan_group member WHERE member.group_id=g.group_id AND member.user_id=?)
-            ORDER BY v.embedding <=> mine.embedding, g.group_id
-            LIMIT 3
-            """.formatted(PROFILE), String.class, userId, userId, userId);
-    }
-    public List<Suggestion> suggestions(Long userId) {
-        return jdbc.query("""
-            SELECT type, id FROM (
-              SELECT 'user' AS type, u.id::text AS id, v.embedding <=> mine.embedding AS distance
-              FROM users u JOIN user_vectors v ON v.user_id=u.id JOIN %s ON mine.user_id=? AND mine.embedding IS NOT NULL
-              WHERE u.id<>? AND NOT EXISTS(SELECT 1 FROM user_follows f WHERE f.follower_id=? AND f.followed_id=u.id)
-              UNION ALL
-              SELECT 'group', g.group_id, v.embedding <=> mine.embedding AS distance
-              FROM fan_group g JOIN group_vectors v ON v.group_id=g.group_id JOIN %s ON mine.user_id=? AND mine.embedding IS NOT NULL
-              WHERE NOT EXISTS(SELECT 1 FROM group_follows f WHERE f.follower_id=? AND f.group_id=g.group_id)
-                AND NOT EXISTS(SELECT 1 FROM user_fan_group member
-                               WHERE member.group_id=g.group_id AND member.user_id=?)
-            ) candidates ORDER BY distance, type, id LIMIT 3
-            """.formatted(PROFILE, PROFILE), (rs, row) -> new Suggestion(rs.getString("type"), rs.getString("id")),
-                userId, userId, userId, userId, userId, userId);
-    }
-    public List<Long> suggestedPosts(Long userId, boolean followedOnly, double maxFollowedDistance) {
-        if (maxFollowedDistance < 0 || maxFollowedDistance > 2)
-            throw new IllegalArgumentException("Distância máxima deve estar entre 0 e 2.");
-        return jdbc.queryForList("""
-            SELECT p.id FROM posts p JOIN post_vectors v ON v.post_id=p.id
-            JOIN %s ON mine.user_id=? AND mine.embedding IS NOT NULL
-            WHERE ? = false OR (
-              (v.embedding <=> mine.embedding) <= ? AND
-              (EXISTS(SELECT 1 FROM group_follows f WHERE f.follower_id=? AND f.group_id=p.group_id)
-               OR EXISTS(SELECT 1 FROM user_follows f WHERE f.follower_id=? AND f.followed_id=p.publisher_user_id
-                          AND (f.follow_embedding IS NULL OR (v.embedding <=> f.follow_embedding) <= ?)))
+
+    public record Candidate<I>(I id, Double cosine, long recentActivity, LocalDateTime createdAt) {}
+
+    public void scorePeople(Long userId, Consumer<Candidate<Long>> accept) {
+        scan("""
+            WITH eligible AS (%s), activity AS (
+                SELECT f.followed_id AS id, count(*) AS recent_activity
+                FROM user_follows f
+                JOIN eligible e ON e.id = f.followed_id
+                WHERE f.created_at >= now() - interval '30 days'
+                GROUP BY f.followed_id
             )
-            ORDER BY v.embedding <=> mine.embedding, p.created_at DESC, p.id DESC
-            """.formatted(PROFILE), Long.class, userId, followedOnly, maxFollowedDistance,
-                userId, userId, maxFollowedDistance);
+            SELECT e.id, 1 - (v.embedding <=> mine.embedding) AS cosine,
+                   COALESCE(a.recent_activity, 0) AS recent_activity, NULL::timestamp AS created_at
+            FROM eligible e
+            LEFT JOIN user_vectors v ON v.user_id = e.id
+            LEFT JOIN %s ON mine.user_id = :userId
+            LEFT JOIN activity a ON a.id = e.id
+            """.formatted(EligibleCandidates.PEOPLE, PROFILE), Map.of("userId", userId), Long.class, accept);
+    }
+
+    public void scoreGroups(Long userId, Consumer<Candidate<String>> accept) {
+        scan("""
+            WITH eligible AS (%s), activity AS (
+                SELECT f.group_id AS id, count(*) AS recent_activity
+                FROM group_follows f
+                JOIN eligible e ON e.group_id = f.group_id
+                WHERE f.created_at >= now() - interval '30 days'
+                GROUP BY f.group_id
+            )
+            SELECT e.group_id AS id, 1 - (v.embedding <=> mine.embedding) AS cosine,
+                   COALESCE(a.recent_activity, 0) AS recent_activity, NULL::timestamp AS created_at
+            FROM eligible e
+            LEFT JOIN group_vectors v ON v.group_id = e.group_id
+            LEFT JOIN %s ON mine.user_id = :userId
+            LEFT JOIN activity a ON a.id = e.group_id
+            """.formatted(EligibleCandidates.GROUPS, PROFILE), Map.of("userId", userId), String.class, accept);
+    }
+
+    public void scorePosts(Long userId, boolean followedOnly, Consumer<Candidate<Long>> accept) {
+        scan("""
+            WITH eligible AS (%s), activity AS (
+                SELECT l.post_id AS id, count(*) AS recent_activity
+                FROM post_likes l
+                JOIN eligible e ON e.id = l.post_id
+                WHERE l.created_at >= localtimestamp - interval '30 days'
+                GROUP BY l.post_id
+            )
+            SELECT e.id, 1 - (v.embedding <=> mine.embedding) AS cosine,
+                   COALESCE(a.recent_activity, 0) AS recent_activity, e.created_at
+            FROM eligible e
+            LEFT JOIN post_vectors v ON v.post_id = e.id
+            LEFT JOIN %s ON mine.user_id = :userId
+            LEFT JOIN activity a ON a.id = e.id
+            """.formatted(EligibleCandidates.POSTS, PROFILE),
+            Map.of("userId", userId, "followedOnly", followedOnly), Long.class, accept);
+    }
+
+    private <I> void scan(String sql, Map<String, ?> parameters, Class<I> idType,
+                          Consumer<Candidate<I>> accept) {
+        candidates.execute(sql, parameters, statement -> {
+            statement.setFetchSize(256);
+            try (var rows = statement.executeQuery()) {
+                while (rows.next()) {
+                    accept.accept(new Candidate<>(rows.getObject("id", idType), rows.getObject("cosine", Double.class),
+                            rows.getLong("recent_activity"), rows.getObject("created_at", LocalDateTime.class)));
+                }
+            }
+            return null;
+        });
     }
 }
