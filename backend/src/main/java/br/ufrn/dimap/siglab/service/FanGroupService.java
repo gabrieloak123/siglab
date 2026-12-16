@@ -1,5 +1,8 @@
 package br.ufrn.dimap.siglab.service;
 
+import br.ufrn.dimap.siglab.framework.recommendation.RecommendationChange;
+import static br.ufrn.dimap.siglab.framework.recommendation.RecommendationChange.Kind.*;
+
 import br.ufrn.dimap.siglab.dto.GroupMemberDTO;
 import br.ufrn.dimap.siglab.dto.InviteResponseDTO;
 import br.ufrn.dimap.siglab.exception.AccessDeniedException;
@@ -17,6 +20,7 @@ import br.ufrn.dimap.siglab.repository.GroupInviteRepository;
 import br.ufrn.dimap.siglab.repository.UserRepository;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
@@ -31,7 +35,7 @@ public class FanGroupService {
     private final UserRepository userRepository;
     private final GroupInviteRepository groupInviteRepository;
     private final PasswordEncoder passwordEncoder;
-    private final IndexingQueue indexing;
+    private final ApplicationEventPublisher events;
 
     public FanGroupService(FanGroupRepository fanGroupRepository,
                            FanMembershipRepository memberships,
@@ -39,14 +43,14 @@ public class FanGroupService {
                            UserRepository userRepository,
                            GroupInviteRepository groupInviteRepository,
                            PasswordEncoder passwordEncoder,
-                           IndexingQueue indexing) {
+                           ApplicationEventPublisher events) {
         this.fanGroupRepository = fanGroupRepository;
         this.memberships = memberships;
         this.fanProfile = fanProfile;
         this.userRepository = userRepository;
         this.groupInviteRepository = groupInviteRepository;
         this.passwordEncoder = passwordEncoder;
-        this.indexing = indexing;
+        this.events = events;
     }
 
     @Transactional(readOnly = true)
@@ -66,7 +70,7 @@ public class FanGroupService {
             }
         }
         FanGroup saved = fanGroupRepository.saveAndFlush(group);
-        indexing.enqueue("GROUP", saved.getGroup_id());
+        events.publishEvent(new RecommendationChange(GROUP_CHANGED, saved.getGroup_id(), null));
         return saved;
     }
 
@@ -93,7 +97,7 @@ public class FanGroupService {
                     group.setTopics(normalizeTopics(groupDetails.getTopics()));
                     if (groupDetails.getMembers() != null) group.setMembers(groupDetails.getMembers());
                     FanGroup saved = fanGroupRepository.save(group);
-                    indexing.enqueue("GROUP", saved.getGroup_id());
+                    events.publishEvent(new RecommendationChange(GROUP_CHANGED, saved.getGroup_id(), null));
                     return saved;
                 })
                 .orElseThrow(() -> new ResourceNotFoundException("Grupo não encontrado com o ID: " + groupId));
@@ -118,6 +122,7 @@ public class FanGroupService {
         groupInviteRepository.deleteByGroupId(groupId);
         memberships.deleteAll(memberships.findByIdGroupId(groupId));
         fanGroupRepository.deleteById(groupId);
+        events.publishEvent(new RecommendationChange(GROUP_DELETED, groupId, leader.getId()));
     }
 
     @Transactional(readOnly = true)

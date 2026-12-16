@@ -3,7 +3,7 @@ package br.ufrn.dimap.siglab.service;
 import br.ufrn.dimap.siglab.fan.FanProfileDefinition;
 import br.ufrn.dimap.siglab.framework.profile.UserProfileRegistry;
 import br.ufrn.dimap.siglab.framework.recommendation.SocialRecommendation;
-import br.ufrn.dimap.siglab.integration.EmbeddingProvider;
+import org.springframework.context.ApplicationEventPublisher;
 import br.ufrn.dimap.siglab.model.User;
 import br.ufrn.dimap.siglab.repository.*;
 import org.junit.jupiter.api.Test;
@@ -21,7 +21,7 @@ class SocialServiceTest {
     @Mock PostRepository posts;
     @Mock FollowRepository follows;
     @Mock PostLikeRepository likes;
-    @Mock EmbeddingProvider embeddings;
+    @Mock ApplicationEventPublisher events;
     @Mock UserProfileRegistry profiles;
     @Mock SocialRecommendation recommendation;
     @Mock FanProfileDefinition fanProfile;
@@ -29,7 +29,7 @@ class SocialServiceTest {
     @Test void refusesSelfFollowWithoutWriting() {
         SocialService service = service();
         assertThrows(IllegalArgumentException.class, () -> service.followUser(1L, 1L, null));
-        verify(follows, never()).user(any(), any(), any(), any(), any());
+        verify(follows, never()).user(any(), any(), any(), any());
     }
 
     @Test void rejectsUnknownGroupBeforePersisting() {
@@ -40,6 +40,6 @@ class SocialServiceTest {
     }
 
     private SocialService service() {
-        return new SocialService(users, groups, posts, follows, likes, embeddings, profiles, recommendation, fanProfile);
+        return new SocialService(users, groups, posts, follows, likes, events, profiles, recommendation, fanProfile);
     }
 }

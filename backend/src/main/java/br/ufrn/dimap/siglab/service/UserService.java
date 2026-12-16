@@ -1,5 +1,8 @@
 package br.ufrn.dimap.siglab.service;
 
+import br.ufrn.dimap.siglab.framework.recommendation.RecommendationChange;
+import static br.ufrn.dimap.siglab.framework.recommendation.RecommendationChange.Kind.*;
+
 import br.ufrn.dimap.siglab.dto.UpdateUserRequest;
 import br.ufrn.dimap.siglab.exception.AccessDeniedException;
 import br.ufrn.dimap.siglab.exception.ConflictException;
@@ -8,6 +11,7 @@ import br.ufrn.dimap.siglab.fan.FanProfileDefinition;
 import br.ufrn.dimap.siglab.framework.profile.UserProfileRegistry;
 import br.ufrn.dimap.siglab.model.User;
 import br.ufrn.dimap.siglab.repository.UserRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,15 +26,15 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
-    private final IndexingQueue indexing;
+    private final ApplicationEventPublisher events;
     private final TransactionTemplate transaction;
     private final UserProfileRegistry profiles;
 
-    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder, IndexingQueue indexing,
+    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder, ApplicationEventPublisher events,
                        TransactionTemplate transaction, UserProfileRegistry profiles) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
-        this.indexing = indexing;
+        this.events = events;
         this.transaction = transaction;
         this.profiles = profiles;
     }
@@ -56,9 +60,7 @@ public class UserService {
         if (user.getPassword() != null && !user.getPassword().isBlank()) {
             user.setPassword(passwordEncoder.encode(user.getPassword()));
         }
-        User saved = userRepository.save(user);
-        // sem enqueue aqui: o perfil ainda pode não existir; FanProfileDefinition.write() enfileira ao salvar perfil.
-        return saved;
+        return userRepository.save(user);
     }
 
     public User update(Long id, UpdateUserRequest userDetails) {
@@ -84,7 +86,6 @@ public class UserService {
                     "followed_teams", userDetails.followedTeams() == null ? new String[0] : userDetails.followedTeams(),
                     "followed_leagues", userDetails.followedLeagues() == null ? new String[0] : userDetails.followedLeagues()));
 
-            indexing.enqueue("USER", saved.getId().toString());
             return saved;
         });
     }
@@ -103,5 +104,6 @@ public class UserService {
 
         profiles.all().forEach(profile -> profile.beforeUserDeleted(id));
         userRepository.deleteById(id);
+        events.publishEvent(new RecommendationChange(PROFILE_DELETED, id.toString(), id));
     }
 }

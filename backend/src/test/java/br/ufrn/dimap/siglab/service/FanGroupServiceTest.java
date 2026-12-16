@@ -11,6 +11,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.List;
@@ -26,10 +27,10 @@ class FanGroupServiceTest {
     @Mock UserRepository users;
     @Mock GroupInviteRepository invites;
     @Mock PasswordEncoder encoder;
-    @Mock IndexingQueue indexing;
+    @Mock ApplicationEventPublisher events;
 
     @Test void deleteRemovesMembershipsAndCancelsInvitesBeforeDeletingGroup() {
-        FanGroupService service = new FanGroupService(groups, members, fanProfile, users, invites, encoder, indexing);
+        FanGroupService service = new FanGroupService(groups, members, fanProfile, users, invites, encoder, events);
         FanGroup group = FanGroup.builder().group_id("g1").name("Grupo 1").build();
         User user = User.builder().id(7L).email("leader@example.org").password("hash").build();
         FanMembership membership = new FanMembership(user, group, true);

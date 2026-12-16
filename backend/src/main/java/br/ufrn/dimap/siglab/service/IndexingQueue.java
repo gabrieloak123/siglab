@@ -3,7 +3,6 @@ package br.ufrn.dimap.siglab.service;
 import br.ufrn.dimap.siglab.integration.EmbeddingProvider;
 import br.ufrn.dimap.siglab.integration.KeywordExtractor;
 import br.ufrn.dimap.siglab.model.Post;
-import br.ufrn.dimap.siglab.repository.PostLikeRepository;
 import br.ufrn.dimap.siglab.repository.PostRepository;
 import br.ufrn.dimap.siglab.repository.FanGroupRepository;
 import br.ufrn.dimap.siglab.repository.UserRepository;
@@ -12,6 +11,7 @@ import br.ufrn.dimap.siglab.fan.FanProfileDefinition;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -21,6 +21,7 @@ import java.util.List;
 
 /** Fila persistente: chamadas externas ocorrem fora das transações de domínio. */
 @Service
+@ConditionalOnProperty(name = "app.recommendation.strategy", havingValue = "embedding", matchIfMissing = true)
 public class IndexingQueue {
     private static final Logger log = LoggerFactory.getLogger(IndexingQueue.class);
     private final JdbcTemplate jdbc;
@@ -31,25 +32,21 @@ public class IndexingQueue {
     private final VectorRepository vectors;
     private final EmbeddingProvider embeddings;
     private final KeywordExtractor keywords;
-    private final PostLikeRepository likes;
-    private final FanProfileDefinition research;
+    private final FanProfileDefinition fanProfile;
     private final boolean indexingEnabled;
 
     public IndexingQueue(JdbcTemplate jdbc, TransactionTemplate transaction, UserRepository users,
                          FanGroupRepository groups, PostRepository posts, VectorRepository vectors,
                          EmbeddingProvider embeddings, KeywordExtractor keywords,
-                         PostLikeRepository likes, FanProfileDefinition research,
+                         FanProfileDefinition fanProfile,
                          @Value("${INDEXING_ENABLED:true}") boolean indexingEnabled) {
         this.jdbc = jdbc; this.transaction = transaction; this.users = users; this.groups = groups;
-        this.posts = posts; this.vectors = vectors; this.embeddings = embeddings; this.keywords = keywords; this.likes = likes;
-        this.research = research;
+        this.posts = posts; this.vectors = vectors; this.embeddings = embeddings; this.keywords = keywords;
+        this.fanProfile = fanProfile;
         this.indexingEnabled = indexingEnabled;
     }
 
-    /** Compatibilidade: agenda vetor de perfil de usuário. */
-    public void enqueueProfile(Long userId) { enqueue("USER", userId.toString()); }
-
-    /** Deve ser chamado na mesma transação que salva a entidade. */
+    /** Registra a tarefa e invalida o vetor anterior na transação do adaptador. */
     public void enqueue(String type, String id) {
         if (!indexingEnabled) return;
         String deleteSql = switch (type) {
@@ -64,7 +61,6 @@ public class IndexingQueue {
               status='PENDING', attempts=0, available_at=now(), lease_until=NULL
             """, type, id);
         jdbc.update(deleteSql, id);
-        if ("POST".equals(type)) likes.refreshVectorsForPost(Long.valueOf(id));
     }
 
     /** Descobre dados legados e seeds sem vetor, sem reabrir trabalhos que falharam. */
@@ -129,7 +125,7 @@ public class IndexingQueue {
     private Prepared prepare(Job job) {
         return switch (job.type()) {
             case "USER" -> users.findById(Long.valueOf(job.id())).map(user -> {
-                var snap = research.read(user.getId()).orElse(null);
+                var snap = fanProfile.read(user.getId()).orElse(null);
                 if (snap == null) return null;
                 java.util.LinkedHashSet<String> parts = new java.util.LinkedHashSet<>();
                 Object fav = snap.attributes().get("favorite_team");
@@ -172,7 +168,6 @@ public class IndexingQueue {
                         posts.save(post);
                     });
                     vectors.post(Long.valueOf(job.id()), prepared.vector());
-                    likes.refreshVectorsForPost(Long.valueOf(job.id()));
                 }
                 default -> throw new IllegalArgumentException("Tipo de indexação inválido.");
             }

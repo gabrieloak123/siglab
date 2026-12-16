@@ -13,19 +13,17 @@ public class FollowRepository {
     public record Follower(Long id, String email, String name, String[] topics) {}
 
     public void user(Long follower, Long followed) {
-        user(follower, followed, null, null, null);
+        user(follower, followed, null, null);
     }
 
-    public void user(Long follower, Long followed, String[] followedTeams, String[] followedLeagues, float[] followEmbedding) {
-        String literal = followEmbedding == null ? null : br.ufrn.dimap.siglab.repository.VectorRepository.literal(followEmbedding);
+    public void user(Long follower, Long followed, String[] followedTeams, String[] followedLeagues) {
         jdbc.update("""
-            INSERT INTO user_follows(follower_id, followed_id, followed_teams, followed_leagues, follow_embedding)
-            VALUES (?, ?, ?, ?, ?::vector)
+            INSERT INTO user_follows(follower_id, followed_id, followed_teams, followed_leagues)
+            VALUES (?, ?, ?, ?)
             ON CONFLICT (follower_id, followed_id) DO UPDATE
               SET followed_teams = EXCLUDED.followed_teams,
-                  followed_leagues = EXCLUDED.followed_leagues,
-                  follow_embedding = EXCLUDED.follow_embedding
-            """, follower, followed, followedTeams, followedLeagues, literal);
+                  followed_leagues = EXCLUDED.followed_leagues
+            """, follower, followed, followedTeams, followedLeagues);
     }
 
     public void group(Long follower, String groupId) {

@@ -2,6 +2,7 @@ package br.ufrn.dimap.siglab.service;
 
 import br.ufrn.dimap.siglab.exception.ResourceNotFoundException;
 import br.ufrn.dimap.siglab.fan.FanProfileDefinition;
+import br.ufrn.dimap.siglab.framework.recommendation.RecommendationChange;
 import br.ufrn.dimap.siglab.model.Post;
 import br.ufrn.dimap.siglab.model.User;
 import br.ufrn.dimap.siglab.repository.*;
@@ -25,14 +26,13 @@ class PostServiceTest {
     @Mock PostRepository posts;
     @Mock FanGroupRepository groups;
     @Mock UserRepository users;
-    @Mock IndexingQueue indexing;
     @Mock PostLikeRepository likes;
     @Mock ApplicationEventPublisher events;
     @Mock FanProfileDefinition fanProfile;
     PostService service;
 
     @BeforeEach void setup() {
-        service = new PostService(posts, groups, users, indexing, likes, events, fanProfile);
+        service = new PostService(posts, groups, users, likes, events, fanProfile);
     }
 
     private void leader() {
@@ -46,24 +46,24 @@ class PostServiceTest {
         leader();
         assertThrows(IllegalArgumentException.class,
                 () -> service.create("lab", "leader@lab.org", "t", "s", "Corpo", new String[0], "ARTIGO", new String[0]));
-        verifyNoInteractions(posts, indexing);
+        verifyNoInteractions(posts, events);
     }
 
-    @Test void otherPostQueuesIndexing() {
+    @Test void otherPostAnnouncesARecommendationChange() {
         leader();
         when(posts.save(any(Post.class))).thenAnswer(invocation -> { Post post = invocation.getArgument(0); post.setId(9L); return post; });
         Post saved = service.create("lab", "leader@lab.org", "Título", "s", "Corpo", new String[0], "OUTROS", new String[0]);
         assertEquals(0, saved.getTags().length);
-        verify(indexing).enqueue("POST", "9");
+        verify(events).publishEvent(new RecommendationChange(RecommendationChange.Kind.POST_CREATED, "9", 4L));
     }
 
     @Test void publishingAnnouncesTheFollowers() {
         leader();
         when(posts.save(any(Post.class))).thenAnswer(invocation -> { Post post = invocation.getArgument(0); post.setId(9L); return post; });
         service.create("lab", "leader@lab.org", "Título", "s", "Corpo", new String[0], "OUTROS", new String[0]);
-        ArgumentCaptor<Object> event = ArgumentCaptor.forClass(Object.class);
+        ArgumentCaptor<PostPublishedEvent> event = ArgumentCaptor.forClass(PostPublishedEvent.class);
         verify(events).publishEvent(event.capture());
-        PostPublishedEvent published = (PostPublishedEvent) event.getValue();
+        PostPublishedEvent published = event.getValue();
         assertEquals("lab", published.groupId());
         assertEquals(9L, published.postId());
     }

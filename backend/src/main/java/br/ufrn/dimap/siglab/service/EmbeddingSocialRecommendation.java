@@ -1,6 +1,7 @@
 package br.ufrn.dimap.siglab.service;
 
 import br.ufrn.dimap.siglab.framework.recommendation.FeedPage;
+import br.ufrn.dimap.siglab.framework.recommendation.RecommendationChange;
 import br.ufrn.dimap.siglab.framework.recommendation.RecommendationEngine;
 import br.ufrn.dimap.siglab.framework.recommendation.RecommendationEngine.Ranked;
 import br.ufrn.dimap.siglab.framework.recommendation.RecommendationPolicy;
@@ -15,10 +16,13 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalLong;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@ConditionalOnProperty(name = "app.recommendation.strategy", havingValue = "embedding", matchIfMissing = true)
 @Transactional(readOnly = true)
 public class EmbeddingSocialRecommendation implements SocialRecommendation {
     private static final int PEOPLE_LIMIT = 3;
@@ -33,9 +37,27 @@ public class EmbeddingSocialRecommendation implements SocialRecommendation {
                     .thenComparing(Candidate::id));
 
     private final VectorRepository vectors;
+    private final IndexingQueue indexing;
 
-    public EmbeddingSocialRecommendation(VectorRepository vectors) {
+    public EmbeddingSocialRecommendation(VectorRepository vectors, IndexingQueue indexing) {
         this.vectors = vectors;
+        this.indexing = indexing;
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void onChange(RecommendationChange change) {
+        switch (change.kind()) {
+            case PROFILE_CHANGED -> indexing.enqueue("USER", change.targetId());
+            case GROUP_CHANGED -> indexing.enqueue("GROUP", change.targetId());
+            case POST_CREATED, POST_UPDATED -> indexing.enqueue("POST", change.targetId());
+            case PROFILE_DELETED -> indexing.cancel("USER", change.targetId());
+            case GROUP_DELETED -> indexing.cancel("GROUP", change.targetId());
+            case POST_DELETED -> indexing.cancel("POST", change.targetId());
+            case USER_FOLLOW_CHANGED, GROUP_FOLLOW_CHANGED, GROUP_MEMBERSHIP_CHANGED, POST_LIKE_CHANGED -> {
+                // As consultas usam os vínculos e as curtidas já confirmados.
+            }
+        }
     }
 
     @Override

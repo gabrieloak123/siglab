@@ -23,8 +23,14 @@ public class VectorRepository {
                 THEN l2_normalize(declared.embedding) + l2_normalize(discovered.embedding)
                 ELSE COALESCE(declared.embedding, discovered.embedding) END AS embedding
            FROM users u LEFT JOIN user_vectors declared ON declared.user_id=u.id
-           LEFT JOIN user_discovery_vectors discovered ON discovered.user_id=u.id) base
-         LEFT JOIN user_like_vectors liked ON liked.user_id=base.user_id) mine
+           LEFT JOIN user_discovery_vectors discovered ON discovered.user_id=u.id
+           WHERE u.id = :userId) base
+         LEFT JOIN LATERAL (
+           SELECT l2_normalize(avg(v.embedding)) AS embedding
+           FROM post_likes l
+           JOIN post_vectors v ON v.post_id = l.post_id
+           WHERE l.user_id = base.user_id
+         ) liked ON true) mine
         """;
     private final JdbcTemplate jdbc;
     private final NamedParameterJdbcTemplate candidates;

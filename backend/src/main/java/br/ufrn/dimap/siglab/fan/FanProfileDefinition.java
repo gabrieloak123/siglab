@@ -1,5 +1,8 @@
 package br.ufrn.dimap.siglab.fan;
 
+import br.ufrn.dimap.siglab.framework.recommendation.RecommendationChange;
+import static br.ufrn.dimap.siglab.framework.recommendation.RecommendationChange.Kind.*;
+
 import br.ufrn.dimap.siglab.exception.ConflictException;
 import br.ufrn.dimap.siglab.exception.GroupMustHaveLeaderException;
 import br.ufrn.dimap.siglab.exception.ResourceNotFoundException;
@@ -8,8 +11,7 @@ import br.ufrn.dimap.siglab.model.FanGroup;
 import br.ufrn.dimap.siglab.model.User;
 import br.ufrn.dimap.siglab.repository.FanGroupRepository;
 import br.ufrn.dimap.siglab.repository.UserRepository;
-import br.ufrn.dimap.siglab.service.IndexingQueue;
-import org.springframework.context.annotation.Lazy;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,15 +28,15 @@ public class FanProfileDefinition implements UserProfileDefinition {
     private final FanProfileRepository profiles;
     private final FanGroupRepository groups;
     private final FanMembershipRepository memberships;
-    private final IndexingQueue indexing;
+    private final ApplicationEventPublisher events;
 
     public FanProfileDefinition(UserRepository users, FanProfileRepository profiles, FanGroupRepository groups,
-                                FanMembershipRepository memberships, @Lazy IndexingQueue indexing) {
+                                FanMembershipRepository memberships, ApplicationEventPublisher events) {
         this.users = users;
         this.profiles = profiles;
         this.groups = groups;
         this.memberships = memberships;
-        this.indexing = indexing;
+        this.events = events;
     }
 
     @Override
@@ -91,7 +93,7 @@ public class FanProfileDefinition implements UserProfileDefinition {
             throw new IllegalArgumentException("Informe o time do coração.");
         }
         ProfileSnapshot saved = snapshot(profiles.save(profile));
-        indexing.enqueue("USER", userId.toString()); // reindexa perfil (registro/atualização) para embeddings
+        events.publishEvent(new RecommendationChange(PROFILE_CHANGED, userId.toString(), userId));
         return saved;
     }
 
@@ -123,7 +125,9 @@ public class FanProfileDefinition implements UserProfileDefinition {
                 .orElseThrow(() -> new ResourceNotFoundException("Grupo não encontrado com o ID: " + scopeId));
         FanMembershipId id = new FanMembershipId(userId, scopeId);
         if (memberships.existsById(id)) throw new ConflictException("Você já é integrante deste grupo.");
-        return snapshot(memberships.save(new FanMembership(user, group, roles.contains(ROLE_LEADER))));
+        MembershipSnapshot saved = snapshot(memberships.save(new FanMembership(user, group, roles.contains(ROLE_LEADER))));
+        events.publishEvent(new RecommendationChange(GROUP_MEMBERSHIP_CHANGED, scopeId, userId));
+        return saved;
     }
 
     @Override
@@ -135,7 +139,9 @@ public class FanProfileDefinition implements UserProfileDefinition {
         boolean leader = roles.contains(ROLE_LEADER);
         if (membership.isLeader() && !leader) requireAnotherLeader(scopeId);
         membership.setLeader(leader);
-        return snapshot(memberships.save(membership));
+        MembershipSnapshot saved = snapshot(memberships.save(membership));
+        events.publishEvent(new RecommendationChange(GROUP_MEMBERSHIP_CHANGED, scopeId, userId));
+        return saved;
     }
 
     @Override
@@ -145,6 +151,7 @@ public class FanProfileDefinition implements UserProfileDefinition {
                 .orElseThrow(() -> new ResourceNotFoundException("Vínculo não encontrado para usuário " + userId + " no grupo " + scopeId));
         if (membership.isLeader()) requireAnotherLeader(scopeId);
         memberships.delete(membership);
+        events.publishEvent(new RecommendationChange(GROUP_MEMBERSHIP_CHANGED, scopeId, userId));
     }
 
     @Override

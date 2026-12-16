@@ -1,5 +1,6 @@
 package br.ufrn.dimap.siglab.service;
 
+import br.ufrn.dimap.siglab.framework.recommendation.RecommendationChange;
 import br.ufrn.dimap.siglab.repository.VectorRepository;
 import br.ufrn.dimap.siglab.repository.VectorRepository.Candidate;
 import java.time.LocalDateTime;
@@ -17,7 +18,8 @@ import static org.mockito.Mockito.*;
 
 class EmbeddingSocialRecommendationTest {
     private final VectorRepository vectors = mock(VectorRepository.class);
-    private final EmbeddingSocialRecommendation recommendation = new EmbeddingSocialRecommendation(vectors);
+    private final IndexingQueue indexing = mock(IndexingQueue.class);
+    private final EmbeddingSocialRecommendation recommendation = new EmbeddingSocialRecommendation(vectors, indexing);
 
 
     @Test
@@ -26,6 +28,16 @@ class EmbeddingSocialRecommendationTest {
                 Map.of("cosine", 0L, "recentActivity", 0L)));
         assertEquals(OptionalLong.empty(), EmbeddingSocialRecommendation.combineSearches(
                 Map.of("recentActivity", 0L)));
+    }
+
+    @Test
+    void updatesOnlyIndexesOwnedByTheEmbeddingStrategy() {
+        recommendation.onChange(new RecommendationChange(RecommendationChange.Kind.PROFILE_CHANGED, "42", 42L));
+        recommendation.onChange(new RecommendationChange(RecommendationChange.Kind.POST_DELETED, "11", 42L));
+        recommendation.onChange(new RecommendationChange(RecommendationChange.Kind.POST_LIKE_CHANGED, "22", 42L));
+        verify(indexing).enqueue("USER", "42");
+        verify(indexing).cancel("POST", "11");
+        verifyNoMoreInteractions(indexing);
     }
 
     @Test

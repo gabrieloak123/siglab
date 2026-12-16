@@ -1,5 +1,8 @@
 package br.ufrn.dimap.siglab.service;
 
+import br.ufrn.dimap.siglab.framework.recommendation.RecommendationChange;
+import static br.ufrn.dimap.siglab.framework.recommendation.RecommendationChange.Kind.*;
+
 import br.ufrn.dimap.siglab.dto.PostLikeDTO;
 import br.ufrn.dimap.siglab.exception.AccessDeniedException;
 import br.ufrn.dimap.siglab.exception.ResourceNotFoundException;
@@ -18,16 +21,15 @@ public class PostService {
     private final PostRepository posts;
     private final FanGroupRepository groups;
     private final UserRepository users;
-    private final IndexingQueue indexing;
     private final PostLikeRepository likes;
     private final ApplicationEventPublisher events;
     private final FanProfileDefinition fanProfile;
 
     public PostService(PostRepository posts, FanGroupRepository groups, UserRepository users,
-                       IndexingQueue indexing, PostLikeRepository likes,
+                       PostLikeRepository likes,
                        ApplicationEventPublisher events, FanProfileDefinition fanProfile) {
         this.posts = posts; this.groups = groups; this.users = users;
-        this.indexing = indexing; this.likes = likes; this.events = events;
+        this.likes = likes; this.events = events;
         this.fanProfile = fanProfile;
     }
 
@@ -51,7 +53,7 @@ public class PostService {
         Post post = posts.save(Post.builder().title(title).description(summary).content(content)
                 .tags(cleanTags).keywords(cleanKeywords)
                 .groupId(groupId).publisherUserId(leader.getId()).postType(postType.toUpperCase(Locale.ROOT)).build());
-        indexing.enqueue("POST", post.getId().toString());
+        events.publishEvent(new RecommendationChange(POST_CREATED, post.getId().toString(), leader.getId()));
         events.publishEvent(new PostPublishedEvent(groupId, post.getId(), leader.getId(), post.getTitle(),
                 post.getDescription(), post.getContent(), post.getTags(), post.getKeywords()));
         return post;
@@ -63,13 +65,16 @@ public class PostService {
         String[] cleanKeywords = terms(postType, keywords);
         post.setTitle(title); post.setDescription(summary); post.setContent(content);
         post.setTags(cleanTags(tags)); post.setKeywords(cleanKeywords); post.setPostType(postType.toUpperCase(Locale.ROOT));
-        Post saved = posts.save(post); indexing.enqueue("POST", saved.getId().toString()); return saved;
+        Post saved = posts.save(post);
+        events.publishEvent(new RecommendationChange(POST_UPDATED, saved.getId().toString(), saved.getPublisherUserId()));
+        return saved;
     }
 
     @Transactional
     public void delete(String groupId, Long id, String email) {
         checkLeader(groupId, email); Post post = post(groupId, id);
-        indexing.cancel("POST", post.getId().toString()); posts.delete(post);
+        posts.delete(post);
+        events.publishEvent(new RecommendationChange(POST_DELETED, post.getId().toString(), post.getPublisherUserId()));
     }
 
     @Transactional
@@ -77,7 +82,7 @@ public class PostService {
         checkReader(email); post(groupId, postId);
         User user = users.findByEmail(email).orElseThrow();
         likes.like(user.getId(), postId);
-        likes.refreshVector(user.getId());
+        events.publishEvent(new RecommendationChange(POST_LIKE_CHANGED, postId.toString(), user.getId()));
         return new PostLikeDTO(likes.count(postId), true);
     }
 
@@ -86,7 +91,7 @@ public class PostService {
         checkReader(email); post(groupId, postId);
         User user = users.findByEmail(email).orElseThrow();
         likes.unlike(user.getId(), postId);
-        likes.refreshVector(user.getId());
+        events.publishEvent(new RecommendationChange(POST_LIKE_CHANGED, postId.toString(), user.getId()));
         return new PostLikeDTO(likes.count(postId), false);
     }
 

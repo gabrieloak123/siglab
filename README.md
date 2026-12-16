@@ -22,6 +22,10 @@ Execute cada aplicação com seu próprio banco e a configuração do módulo. F
 e pesquisa usam as variáveis `SPRING_DATASOURCE_*`. Livros usa
 `BOOKS_DATABASE_URL`, `BOOKS_DATABASE_USER` e `BOOKS_DATABASE_PASSWORD`.
 
+A estratégia padrão do futebol é `embedding`. Para instalar outra estratégia,
+forneça um bean `SocialRecommendation` e selecione outro valor em
+`app.recommendation.strategy`. Isso desativa a estratégia vetorial e sua fila.
+
 ## Sprint 3: rede e recomendações
 
 Copie `.env-example` para `.env` e configure `SERPAPI_KEY`, `CLOUDFLARE_ACCOUNT_ID`,
