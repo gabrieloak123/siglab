@@ -1,17 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { PostEditor } from "@/components/posts/PostEditor";
 import { PostLikeButton } from "@/components/posts/PostLikeButton";
 import { AlertBanner } from "@/components/ui/AlertBanner";
 import { groupsApi, messageOf, postsApi, socialApi } from "@/lib/api";
 import { readStoredUser } from "@/lib/storage";
-import type { Post, ResearchGroup } from "@/types";
+import type { FanGroup, Post } from "@/types";
 
 export default function NetworkPostsPage() {
   const [posts, setPosts] = useState<Post[]>([]);
-  const [groups, setGroups] = useState<ResearchGroup[]>([]);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const latestRequest = useRef(0);
+  const [groups, setGroups] = useState<FanGroup[]>([]);
   const [groupId, setGroupId] = useState("");
   const [followedOnly, setFollowedOnly] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -22,11 +24,27 @@ export default function NetworkPostsPage() {
   useEffect(() => {
     queueMicrotask(() => { if (new URLSearchParams(window.location.search).has("create")) setCreating(true); });
   }, []);
-  const load = useCallback(async () => {
+  const load = useCallback(async (cursor?: string) => {
+    const requestId = ++latestRequest.current;
     setRefreshing(true);
-    try { setPosts(await socialApi.feed(followedOnly)); setError(""); }
-    catch (caught) { setError(messageOf(caught, { api: "Não foi possível carregar os posts.", network: "Falha de conexão." })); }
-    finally { setRefreshing(false); }
+    if (!cursor) setNextCursor(null);
+    try {
+      const page = await socialApi.feed(followedOnly, cursor);
+      if (requestId !== latestRequest.current) return;
+      setPosts(current => {
+        if (!cursor) return page.items;
+        const seen = new Set(current.map(post => post.id));
+        return [...current, ...page.items.filter(post => !seen.has(post.id))];
+      });
+      setNextCursor(page.nextCursor);
+      setError("");
+    } catch (caught) {
+      if (requestId === latestRequest.current) {
+        setError(messageOf(caught, { api: "Não foi possível carregar os posts.", network: "Falha de conexão." }));
+      }
+    } finally {
+      if (requestId === latestRequest.current) setRefreshing(false);
+    }
   }, [followedOnly]);
   useEffect(() => { void (async () => { await load(); })(); }, [load]);
   useEffect(() => {
@@ -38,7 +56,7 @@ export default function NetworkPostsPage() {
   }, [user?.id]);
   return <main className="max-w-4xl mx-auto w-full p-6 space-y-5">
     <nav className="flex gap-4 text-sm"><Link href="/" className="text-green-700 font-semibold">← Área do usuário</Link><Link href="/posts">Posts da rede</Link></nav>
-    <div className="flex justify-between items-center gap-4"><div><h1 className="text-2xl font-bold">Posts da rede</h1><p className="text-sm text-gray-600">Publicações recomendadas a partir da sua rede, com as mais recentes primeiro em caso de empate.</p></div>
+    <div className="flex justify-between items-center gap-4"><div><h1 className="text-2xl font-bold">Posts da rede</h1><p className="text-sm text-gray-600">Recomendações por afinidade e curtidas recentes.</p></div>
       {groups.length > 0 && <button className="btn-green text-sm" onClick={() => setCreating(value => !value)}>{creating ? "Fechar" : "Criar post"}</button>}
     </div>
     {creating && <div className="bg-white border rounded p-5 space-y-3">
@@ -54,7 +72,7 @@ export default function NetworkPostsPage() {
       }} />
     </div>}
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <label className="flex gap-2 items-center text-sm"><input type="checkbox" checked={followedOnly} onChange={event => setFollowedOnly(event.target.checked)} /> Recomendações relevantes de pesquisadores ou grupos que sigo</label>
+      <label className="flex gap-2 items-center text-sm"><input type="checkbox" checked={followedOnly} disabled={refreshing} onChange={event => setFollowedOnly(event.target.checked)} /> Recomendações relevantes de torcedores ou grupos que sigo</label>
       <button type="button" onClick={() => void load()} disabled={refreshing} className="w-full cursor-pointer rounded border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-100 disabled:cursor-wait disabled:opacity-60 sm:w-auto" aria-label="Recarregar posts">
         <span aria-hidden="true" className={`mr-1 inline-block ${refreshing ? "animate-spin" : ""}`}>↻</span> {refreshing ? "Recarregando..." : "Recarregar posts"}
       </button>
@@ -68,5 +86,9 @@ export default function NetworkPostsPage() {
       <p className="text-xs text-gray-500">{post.keywords?.join(" · ")}</p>
       <PostLikeButton postId={post.id} />
     </article>)}
+    {nextCursor && <button type="button" className="btn-green text-sm" disabled={refreshing}
+      onClick={() => void load(nextCursor)}>
+      Carregar mais posts
+    </button>}
   </main>;
 }

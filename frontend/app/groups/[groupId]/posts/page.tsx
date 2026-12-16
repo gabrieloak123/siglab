@@ -35,7 +35,7 @@ export default function GroupPostsPage() {
           Grupo indisponível
         </h1>
         <p className="text-sm text-gray-600 mb-4">
-          {area.error || "Grupo de pesquisa não encontrado."}
+          {area.error || "Grupo de torcedores não encontrado."}
         </p>
         <Link href="/" className="btn-dark text-sm">
           Voltar para a página inicial
@@ -70,7 +70,7 @@ export default function GroupPostsPage() {
       {isAnonymous && (
         <p className="mb-4 rounded border border-amber-300 bg-amber-50 p-3 text-sm text-[#333333]">
           Você está navegando como visitante. Faça login para curtir e publicar
-          posts neste grupo de pesquisa.
+          posts neste grupo de torcedores.
         </p>
       )}
 
@@ -100,7 +100,7 @@ export default function GroupPostsPage() {
               const created = await posts.create(payload);
               if (created) {
                 setIsCreating(false);
-                setNotice("Post publicado com sucesso no grupo de pesquisa!");
+                setNotice("Post publicado com sucesso no grupo de torcedores!");
                 await posts.reload();
               }
               return created !== null;

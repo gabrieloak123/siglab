@@ -100,7 +100,7 @@ CREATE TABLE IF NOT EXISTS post_vectors (
     embedding vector(1024) NOT NULL
 );
 
--- Jogos (API-Football v3 /fixtures) - substitui conferências
+-- Jogos (API-Football v3 /fixtures)
 CREATE TABLE IF NOT EXISTS matches (
     id BIGINT PRIMARY KEY,
     league_name VARCHAR(255) NOT NULL,

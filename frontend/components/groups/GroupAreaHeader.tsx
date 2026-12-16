@@ -1,5 +1,5 @@
 import { GroupBadge } from "@/components/ui/GroupBadge";
-import { ResearchFieldTags } from "@/components/ui/ResearchFieldTags";
+import { FanTopicTags } from "@/components/ui/FanTopicTags";
 import type { FanGroup } from "@/types";
 
 interface GroupAreaHeaderProps { group: FanGroup; isLeader: boolean; }
@@ -13,7 +13,7 @@ export function GroupAreaHeader({ group, isLeader }: GroupAreaHeaderProps) {
           <h2 className="text-xl font-bold text-[#333333]">{group.name}</h2>
         </div>
       </div>
-      {group.topics && group.topics.length > 0 && <ResearchFieldTags fields={group.topics} className="mt-2" />}
+      {group.topics && group.topics.length > 0 && <FanTopicTags topics={group.topics} className="mt-2" />}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { GroupBadge } from "@/components/ui/GroupBadge";
-import { ResearchFieldTags } from "@/components/ui/ResearchFieldTags";
+import { FanTopicTags } from "@/components/ui/FanTopicTags";
 import type { FanGroup } from "@/types";
 
 interface MemberGroupsSectionProps { groups: FanGroup[]; }
@@ -20,7 +20,7 @@ export function MemberGroupsSection({ groups }: MemberGroupsSectionProps) {
               <h3 className="font-bold text-[#333333] text-base mb-1">
                 <Link href={`/groups/${encodeURIComponent(group.group_id)}`} className="hover:text-[#3E885B] hover:underline underline-offset-4 transition-colors">{group.name}</Link>
               </h3>
-              {group.topics && group.topics.length > 0 && <ResearchFieldTags fields={group.topics} className="mt-2" />}
+              {group.topics && group.topics.length > 0 && <FanTopicTags topics={group.topics} className="mt-2" />}
             </div>
           ))}
         </div>

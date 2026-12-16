@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { GroupBadge } from "@/components/ui/GroupBadge";
-import { ResearchFieldTags } from "@/components/ui/ResearchFieldTags";
+import { FanTopicTags } from "@/components/ui/FanTopicTags";
 import type { FanGroup } from "@/types";
 
 interface PublicGroupsSectionProps { groups: FanGroup[]; }
@@ -22,7 +22,7 @@ export function PublicGroupsSection({ groups }: PublicGroupsSectionProps) {
               <div>
                 <GroupBadge className="inline-block mb-3">{group.group_id}</GroupBadge>
                 <h3 className="font-bold text-[#333333] text-lg mb-2 group-hover:text-[#2f6845]">{group.name}</h3>
-                {group.topics && group.topics.length > 0 && <div className="mt-3"><span className="text-xs text-gray-500 block mb-1">Tópicos:</span><ResearchFieldTags fields={group.topics} variant="muted" /></div>}
+                {group.topics && group.topics.length > 0 && <div className="mt-3"><span className="text-xs text-gray-500 block mb-1">Tópicos:</span><FanTopicTags topics={group.topics} variant="muted" /></div>}
               </div>
               <span className="mt-4 text-sm font-semibold text-[#3E885B]">Ver posts do grupo →</span>
             </Link>

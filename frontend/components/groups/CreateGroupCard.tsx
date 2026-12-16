@@ -1,11 +1,11 @@
 import { useState, type FormEvent } from "react";
 
 import { FormField, inputClassName } from "@/components/ui/FormField";
-import type { UseResearchGroups } from "@/hooks/useResearchGroups";
+import type { UseFanGroups } from "@/hooks/useFanGroups";
 import type { Feedback } from "@/hooks/useFeedback";
 import { parseList } from "@/lib/utils";
 
-interface CreateGroupCardProps { groups: UseResearchGroups; feedback: Feedback; }
+interface CreateGroupCardProps { groups: UseFanGroups; feedback: Feedback; }
 
 export function CreateGroupCard({ groups, feedback }: CreateGroupCardProps) {
   const [isOpen, setIsOpen] = useState(false);

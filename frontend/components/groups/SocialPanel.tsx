@@ -12,7 +12,7 @@ export function SocialPanel() {
   const currentUser = typeof window === "undefined" ? null : readStoredUser();
   const [usersSuggested, setUsersSuggested] = useState<User[]>([]);
   const [groupsSuggested, setGroupsSuggested] = useState<FanGroup[]>([]);
-  const [following, setFollowing] = useState<{ researchers: number[]; groups: string[] }>({ researchers: [], groups: [] });
+  const [following, setFollowing] = useState<{ fans: number[]; groups: string[] }>({ fans: [], groups: [] });
   const [allUsers, setAllUsers] = useState<User[]>([]);
   const [allGroups, setAllGroups] = useState<FanGroup[]>([]);
   const [query, setQuery] = useState("");
@@ -27,7 +27,7 @@ export function SocialPanel() {
     setRefreshing(true);
     try {
       const [sUsers, sGroups, current, users, groupList] = await Promise.all([
-        socialApi.researchers(), socialApi.groups(), socialApi.following(), usersApi.list(), groupsApi.list(),
+        socialApi.fans(), socialApi.groups(), socialApi.following(), usersApi.list(), groupsApi.list(),
       ]);
       setUsersSuggested(sUsers); setGroupsSuggested(sGroups); setFollowing(current); setAllUsers(users); setAllGroups(groupList); setError("");
     } catch (caught) { setError(messageOf(caught, { api: "Não foi possível carregar as sugestões.", network: "Falha de conexão." })); }
@@ -42,7 +42,7 @@ export function SocialPanel() {
       setPickerTopics(topics);
       setSelectedTopics(topics); // padrão: todos (seguir tudo) - usuário pode desmarcar para filtrar
       if (topics.length === 0) { // sem tópicos específicos, segue direto
-        await socialApi.followResearcher(id);
+        await socialApi.followFan(id);
         setPickerFor(null);
         await load();
       }
@@ -55,14 +55,14 @@ export function SocialPanel() {
   const confirmFollow = async (id: number, all: boolean) => {
     try {
       const topics = all || selectedTopics.length === 0 || selectedTopics.length === pickerTopics.length ? undefined : selectedTopics;
-      await socialApi.followResearcher(id, topics);
+      await socialApi.followFan(id, topics);
       setPickerFor(null);
       await load();
     } catch (caught) { setError(messageOf(caught, { api: "Não foi possível seguir o usuário.", network: "Falha de conexão." })); }
   };
 
   const unfollowUser = async (id: number) => {
-    try { await socialApi.unfollowResearcher(id); await load(); }
+    try { await socialApi.unfollowFan(id); await load(); }
     catch (caught) { setError(messageOf(caught, { api: "Não foi possível alterar o seguimento.", network: "Falha de conexão." })); }
   };
 
@@ -76,7 +76,7 @@ export function SocialPanel() {
 
   const matchingUsers = allUsers.filter(item => item.id !== currentUser?.id && item.name.toLowerCase().includes(query.toLowerCase()));
   const matchingGroups = allGroups.filter(item => item.name.toLowerCase().includes(query.toLowerCase()));
-  const followedUsers = allUsers.filter(item => item.id !== undefined && following.researchers.includes(item.id));
+  const followedUsers = allUsers.filter(item => item.id !== undefined && following.fans.includes(item.id));
   const followedGroups = allGroups.filter(item => following.groups.includes(item.group_id));
   const topicsLabel = (u: User) => [u.favoriteTeam, ...(u.followedTeams ?? []), ...(u.followedLeagues ?? [])].filter(Boolean).join(", ");
 
@@ -101,7 +101,7 @@ export function SocialPanel() {
   );
 
   const UserActions = ({ id, compact }: { id: number; compact?: boolean }) => {
-    const isFollowing = following.researchers.includes(id);
+    const isFollowing = following.fans.includes(id);
     if (isFollowing) return <button type="button" onClick={() => void unfollowUser(id)} className={unfollowClass}>Deixar de seguir</button>;
     return <button type="button" onClick={() => void openFollowPicker(id)} disabled={pickerLoading && pickerFor === id} className={compact ? "btn-dark text-xs" : followClass}>{pickerLoading && pickerFor === id ? "Carregando..." : "Seguir"}</button>;
   };
@@ -143,7 +143,7 @@ export function SocialPanel() {
       <h3 className="font-bold">Encontrar e seguir</h3>
       <input aria-label="Buscar pessoa ou grupo" placeholder="Buscar pessoa ou grupo" value={query} onChange={event => setQuery(event.target.value)} className="w-full border rounded px-3 py-2 text-sm" />
       {query.trim() && <div className="grid md:grid-cols-2 gap-4 text-sm">
-        <div>{matchingUsers.map(item => { const isFollowing = following.researchers.includes(item.id!); return <div key={item.id} className="py-2">
+        <div>{matchingUsers.map(item => { const isFollowing = following.fans.includes(item.id!); return <div key={item.id} className="py-2">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2"><span className="break-words">{item.name}</span>{isFollowing ? <button onClick={() => void unfollowUser(item.id!)} className={unfollowClass}>Deixar de seguir</button> : <button onClick={() => void openFollowPicker(item.id!)} disabled={pickerLoading && pickerFor === item.id} className={followClass}>{pickerLoading && pickerFor === item.id ? "..." : "Seguir"}</button>}</div>
           {pickerFor === item.id && pickerTopics.length > 0 && <FollowPicker id={item.id!} />}
         </div>; })}</div>

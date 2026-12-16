@@ -1,11 +1,11 @@
 import { useState, type FormEvent } from "react";
 
 import { inlineInputClassName } from "@/components/ui/FormField";
-import type { UseResearchGroups } from "@/hooks/useResearchGroups";
+import type { UseFanGroups } from "@/hooks/useFanGroups";
 import type { Feedback } from "@/hooks/useFeedback";
 
 interface JoinGroupCardProps {
-  groups: UseResearchGroups;
+  groups: UseFanGroups;
   feedback: Feedback;
 }
 

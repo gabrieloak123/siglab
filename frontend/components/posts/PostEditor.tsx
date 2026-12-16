@@ -72,7 +72,7 @@ export function PostEditor({
       feedback.succeed(
         post
           ? "Post atualizado com sucesso!"
-          : "Post publicado com sucesso no grupo de pesquisa!"
+          : "Post publicado com sucesso no grupo de torcedores!"
       );
     }
 

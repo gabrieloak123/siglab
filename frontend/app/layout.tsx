@@ -8,8 +8,8 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "SIGLab - Gestão de Grupos de Pesquisa",
-  description: "Sistema simples e direto para gerenciamento de grupos de pesquisa",
+  title: "SIGLab - Rede Social de Futebol",
+  description: "Grupos de torcida, posts e próximos jogos para torcedores",
 };
 
 export default function RootLayout({
