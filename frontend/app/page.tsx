@@ -13,12 +13,12 @@ import { AlertBanner } from "@/components/ui/AlertBanner";
 import { useState } from "react";
 import { useAuth, type ProfilePayload } from "@/hooks/useAuth";
 import { useFeedback } from "@/hooks/useFeedback";
-import { useResearchGroups } from "@/hooks/useResearchGroups";
+import { useFanGroups } from "@/hooks/useFanGroups";
 
 export default function Home() {
   const feedback = useFeedback();
   const auth = useAuth(feedback);
-  const groups = useResearchGroups(auth.user, feedback);
+  const groups = useFanGroups(auth.user, feedback);
   const [authOpen, setAuthOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const openAuth = () => { feedback.clear(); setAuthOpen(true); };

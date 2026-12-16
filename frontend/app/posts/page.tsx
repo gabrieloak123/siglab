@@ -7,13 +7,13 @@ import { PostLikeButton } from "@/components/posts/PostLikeButton";
 import { AlertBanner } from "@/components/ui/AlertBanner";
 import { groupsApi, messageOf, postsApi, socialApi } from "@/lib/api";
 import { readStoredUser } from "@/lib/storage";
-import type { Post, ResearchGroup } from "@/types";
+import type { FanGroup, Post } from "@/types";
 
 export default function NetworkPostsPage() {
   const [posts, setPosts] = useState<Post[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const latestRequest = useRef(0);
-  const [groups, setGroups] = useState<ResearchGroup[]>([]);
+  const [groups, setGroups] = useState<FanGroup[]>([]);
   const [groupId, setGroupId] = useState("");
   const [followedOnly, setFollowedOnly] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -72,7 +72,7 @@ export default function NetworkPostsPage() {
       }} />
     </div>}
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <label className="flex gap-2 items-center text-sm"><input type="checkbox" checked={followedOnly} disabled={refreshing} onChange={event => setFollowedOnly(event.target.checked)} /> Recomendações relevantes de pesquisadores ou grupos que sigo</label>
+      <label className="flex gap-2 items-center text-sm"><input type="checkbox" checked={followedOnly} disabled={refreshing} onChange={event => setFollowedOnly(event.target.checked)} /> Recomendações relevantes de torcedores ou grupos que sigo</label>
       <button type="button" onClick={() => void load()} disabled={refreshing} className="w-full cursor-pointer rounded border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-100 disabled:cursor-wait disabled:opacity-60 sm:w-auto" aria-label="Recarregar posts">
         <span aria-hidden="true" className={`mr-1 inline-block ${refreshing ? "animate-spin" : ""}`}>↻</span> {refreshing ? "Recarregando..." : "Recarregar posts"}
       </button>

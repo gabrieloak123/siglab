@@ -59,17 +59,17 @@ export const authApi = {
 export const socialApi = {
   recentPosts: () => request<Post[]>("/api/social/recent-posts"),
   discoverInterests: (postIds: number[]) => request<{ interestAreas: string[] }>("/api/social/discover-interests", { method: "POST", ...jsonBody({ postIds }) }),
-  researchers: () => request<User[]>("/api/social/suggestions/researchers"),
+  fans: () => request<User[]>("/api/social/suggestions/fans"),
   groups: () => request<FanGroup[]>("/api/social/suggestions/groups"),
   feed: (followedOnly = false, cursor?: string) => {
     const query = new URLSearchParams({ followedOnly: String(followedOnly) });
     if (cursor) query.set("cursor", cursor);
     return request<{ items: Post[]; nextCursor: string | null }>(`/api/social/feed?${query}`);
   },
-  following: () => request<{ researchers: number[]; groups: string[] }>("/api/social/following"),
-  userTopics: (id: number) => request<string[]>(`/api/social/researchers/${id}/topics`),
-  followResearcher: (id: number, topics?: string[]) => request<void>(`/api/social/researchers/${id}/follow`, { method: "POST", ...(topics && topics.length > 0 ? jsonBody({ topics }) : {}) }),
-  unfollowResearcher: (id: number) => request<void>(`/api/social/researchers/${id}/follow`, { method: "DELETE" }),
+  following: () => request<{ fans: number[]; groups: string[] }>("/api/social/following"),
+  userTopics: (id: number) => request<string[]>(`/api/social/fans/${id}/topics`),
+  followFan: (id: number, topics?: string[]) => request<void>(`/api/social/fans/${id}/follow`, { method: "POST", ...(topics && topics.length > 0 ? jsonBody({ topics }) : {}) }),
+  unfollowFan: (id: number) => request<void>(`/api/social/fans/${id}/follow`, { method: "DELETE" }),
   followGroup: (id: string) => request<void>(`/api/social/groups/${encodeURIComponent(id)}/follow`, { method: "POST" }),
   unfollowGroup: (id: string) => request<void>(`/api/social/groups/${encodeURIComponent(id)}/follow`, { method: "DELETE" }),
   postLike: (id: number) => request<{ liked: boolean; count: number }>(`/api/social/posts/${id}/like`),

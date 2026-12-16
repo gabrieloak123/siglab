@@ -17,7 +17,7 @@ export function AppHeader({
     <header className="bg-[#333333] text-[#F6F4F3] py-4 px-6 shadow-sm flex justify-between items-center">
       <div>
         <h1 className="text-xl font-bold tracking-tight">SIGLab</h1>
-        <p className="text-xs text-gray-300">Sistema de Grupos de Pesquisa</p>
+        <p className="text-xs text-gray-300">Rede social de futebol</p>
       </div>
 
       {user ? (

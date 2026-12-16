@@ -50,7 +50,7 @@ function GroupOverview({ groupId }: { groupId: string }) {
       ) : (
         <>
           <h1 className="text-xl font-bold">Grupo indisponível</h1>
-          <p>{area.error || "Grupo de pesquisa não encontrado."}</p>
+          <p>{area.error || "Grupo de torcedores não encontrado."}</p>
           <Link href="/" className="underline">Voltar à página inicial</Link>
         </>
       )}

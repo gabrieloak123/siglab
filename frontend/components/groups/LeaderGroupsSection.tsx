@@ -17,12 +17,12 @@ export function LeaderGroupsSection({
   return (
     <section className="bg-white p-6 rounded border border-gray-300">
       <h2 className="text-lg font-bold text-[#333333] mb-4">
-        Grupos em que sou Orientador / Líder
+        Grupos em que sou Líder
       </h2>
 
       {groups.length === 0 ? (
         <p className="text-sm text-gray-500 italic">
-          Você não é líder de nenhum grupo de pesquisa no momento. Clique no
+          Você não é líder de nenhum grupo de torcedores no momento. Clique no
           botão &quot;Criar Grupo&quot; acima para criar o seu.
         </p>
       ) : (
@@ -35,7 +35,7 @@ export function LeaderGroupsSection({
               <div>
                 <div className="flex justify-between items-start mb-2">
                   <GroupBadge tone="green">
-                    {group.group_id} (Líder / Orientador)
+                    {group.group_id} (Líder)
                   </GroupBadge>
                 </div>
                 <h3 className="font-bold text-[#333333] text-base mb-3">

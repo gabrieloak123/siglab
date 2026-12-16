@@ -1,5 +1,5 @@
-interface ResearchFieldTagsProps {
-  fields?: string[];
+interface FanTopicTagsProps {
+  topics?: string[];
   variant?: "plain" | "muted";
   className?: string;
 }
@@ -9,21 +9,21 @@ const CHIP_STYLES = {
   muted: "bg-[#F6F4F3]",
 };
 
-export function ResearchFieldTags({
-  fields,
+export function FanTopicTags({
+  topics,
   variant = "plain",
   className = "",
-}: ResearchFieldTagsProps) {
-  if (!fields?.length) return null;
+}: FanTopicTagsProps) {
+  if (!topics?.length) return null;
 
   return (
     <div className={`flex flex-wrap gap-1 ${className}`.trim()}>
-      {fields.map((field, index) => (
+      {topics.map((topic, index) => (
         <span
           key={index}
           className={`text-xs ${CHIP_STYLES[variant]} text-[#333333] border border-gray-300 px-2 py-0.5 rounded`}
         >
-          {field}
+          {topic}
         </span>
       ))}
     </div>

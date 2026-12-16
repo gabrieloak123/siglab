@@ -3,10 +3,10 @@ import { JoinGroupCard } from "@/components/groups/JoinGroupCard";
 import { LeaderGroupsSection } from "@/components/groups/LeaderGroupsSection";
 import { MemberGroupsSection } from "@/components/groups/MemberGroupsSection";
 import type { Feedback } from "@/hooks/useFeedback";
-import type { UseResearchGroups } from "@/hooks/useResearchGroups";
+import type { UseFanGroups } from "@/hooks/useFanGroups";
 
 interface DashboardProps {
-  groups: UseResearchGroups;
+  groups: UseFanGroups;
   feedback: Feedback;
 }
 

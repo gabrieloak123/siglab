@@ -7,7 +7,7 @@ import { isSameEmail } from "@/lib/utils";
 import type { FanGroup, GroupMember, User } from "@/types";
 import type { Feedback } from "./useFeedback";
 
-export interface UseResearchGroups {
+export interface UseFanGroups {
   allGroups: FanGroup[];
   memberGroups: FanGroup[];
   leaderGroups: FanGroup[];
@@ -18,7 +18,7 @@ export interface UseResearchGroups {
   generateInvite: (groupId: string) => Promise<boolean>;
 }
 
-export const useResearchGroups = (user: User | null, feedback: Feedback): UseResearchGroups => {
+export const useFanGroups = (user: User | null, feedback: Feedback): UseFanGroups => {
   const [allGroups, setAllGroups] = useState<FanGroup[]>([]);
   const [memberGroups, setMemberGroups] = useState<FanGroup[]>([]);
   const [leaderGroups, setLeaderGroups] = useState<FanGroup[]>([]);
