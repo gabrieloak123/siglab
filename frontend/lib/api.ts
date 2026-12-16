@@ -26,18 +26,32 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
 }
+type FanProfileFields = Pick<User, "favoriteTeam" | "followedTeams" | "followedLeagues">;
+
+function withAccountProfile<T extends FanProfileFields>(payload: T) {
+  const { favoriteTeam, followedTeams, followedLeagues, ...account } = payload;
+  return {
+    ...account,
+    profile: {
+      favorite_team: favoriteTeam,
+      followed_teams: followedTeams,
+      followed_leagues: followedLeagues,
+    },
+  };
+}
+
 export const usersApi = {
   list: () => request<User[]>("/api/users"),
   findByEmail: async (email: string) => (await usersApi.list()).find(user => isSameEmail(user.email, email)) ?? null,
-  create: (payload: Omit<User, "id">) => request<User>("/api/users", { method: "POST", ...jsonBody(payload) }),
-  update: (id: number, payload: Partial<User>) => request<User>(`/api/users/${id}`, { method: "PUT", ...jsonBody(payload) }),
+  create: (payload: Omit<User, "id">) => request<User>("/api/users", { method: "POST", ...jsonBody(withAccountProfile(payload)) }),
+  update: (id: number, payload: Partial<User>) => request<User>(`/api/users/${id}`, { method: "PUT", ...jsonBody(withAccountProfile(payload)) }),
   remove: (id: number, password: string) => request<void>(`/api/users/${id}?password=${encodeURIComponent(password)}`, { method: "DELETE" }),
 };
 export const authApi = {
   me: () => request<User>("/api/auth/me"),
   login: (email: string, password: string) => request<User>("/api/auth/login", { method: "POST", ...jsonBody({ email, password }) }),
-  register: (payload: { name: string; email: string; password: string; favoriteTeam: string; followedTeams: string[]; followedLeagues: string[] }) => request<User>("/api/auth/register", { method: "POST", ...jsonBody(payload) }),
-  google: (credential: string, payload: { favoriteTeam: string; followedTeams: string[]; followedLeagues: string[] }) => request<User>("/api/auth/google", { method: "POST", ...jsonBody({ credential, ...payload }) }),
+  register: (payload: { name: string; email: string; password: string; favoriteTeam: string; followedTeams: string[]; followedLeagues: string[] }) => request<User>("/api/auth/register", { method: "POST", ...jsonBody(withAccountProfile(payload)) }),
+  google: (credential: string, payload: { favoriteTeam: string; followedTeams: string[]; followedLeagues: string[] }) => request<User>("/api/auth/google", { method: "POST", ...jsonBody(withAccountProfile({ credential, ...payload })) }),
   googlePreview: (credential: string) => request<GooglePreview>("/api/auth/google/preview", { method: "POST", ...jsonBody({ credential }) }),
   linkGoogle: (credential: string) => request<User>("/api/auth/google/link", { method: "POST", ...jsonBody({ credential }) }),
   logout: () => request<void>("/api/auth/logout", { method: "POST" }),
