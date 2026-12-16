@@ -1,5 +1,7 @@
 package br.ufrn.dimap.siglab.fan;
 
+import java.util.Map;
+
 public record FanUserResponse(
         Long id,
         String email,
@@ -9,5 +11,6 @@ public record FanUserResponse(
         String[] followedLeagues,
         String verificationLevel,
         String institutionalDomain,
-        String[] groups
+        String[] groups,
+        Map<String, Object> profile
 ) {}

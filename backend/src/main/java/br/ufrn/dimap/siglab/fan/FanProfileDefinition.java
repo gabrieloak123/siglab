@@ -72,6 +72,12 @@ public class FanProfileDefinition implements UserProfileDefinition {
 
     @Override
     @Transactional
+    public ProfileSnapshot writeFromAccount(Long userId, Map<String, Object> attributes) {
+        return write(userId, attributes);
+    }
+
+    @Override
+    @Transactional
     public ProfileSnapshot write(Long userId, Map<String, Object> values) {
         User user = users.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado com o ID: " + userId));
@@ -82,13 +88,14 @@ public class FanProfileDefinition implements UserProfileDefinition {
             return created;
         });
 
-        if (values.containsKey("favorite_team")) {
-            String team = text(values.get("favorite_team"));
-            if (team == null) throw new IllegalArgumentException("Informe o time do coração.");
-            profile.setFavoriteTeam(team);
+        for (var entry : values.entrySet()) {
+            switch (entry.getKey()) {
+                case "favorite_team" -> profile.setFavoriteTeam(favoriteTeam(entry.getValue()));
+                case "followed_teams" -> profile.setFollowedTeams(topics(entry.getKey(), entry.getValue()));
+                case "followed_leagues" -> profile.setFollowedLeagues(topics(entry.getKey(), entry.getValue()));
+                default -> throw new IllegalArgumentException("Atributo de perfil não editável: " + entry.getKey());
+            }
         }
-        if (values.containsKey("followed_teams")) profile.setFollowedTeams(normalize(strings(values.get("followed_teams"))));
-        if (values.containsKey("followed_leagues")) profile.setFollowedLeagues(normalize(strings(values.get("followed_leagues"))));
         if (profile.getFavoriteTeam() == null || profile.getFavoriteTeam().isBlank()) {
             throw new IllegalArgumentException("Informe o time do coração.");
         }
@@ -192,8 +199,8 @@ public class FanProfileDefinition implements UserProfileDefinition {
     private ProfileSnapshot snapshot(FanProfile profile) {
         Map<String, Object> values = new LinkedHashMap<>();
         values.put("favorite_team", profile.getFavoriteTeam());
-        values.put("followed_teams", profile.getFollowedTeams());
-        values.put("followed_leagues", profile.getFollowedLeagues());
+        values.put("followed_teams", profile.getFollowedTeams() == null ? new String[0] : profile.getFollowedTeams());
+        values.put("followed_leagues", profile.getFollowedLeagues() == null ? new String[0] : profile.getFollowedLeagues());
         return new ProfileSnapshot(profile.getUserId(), values);
     }
 
@@ -202,29 +209,39 @@ public class FanProfileDefinition implements UserProfileDefinition {
         return new MembershipSnapshot(membership.getUser().getId(), membership.getFanGroup().getGroup_id(), membership.roles(), attrs);
     }
 
-    private String[] strings(Object value) {
-        if (value == null) return new String[0];
-        if (value instanceof String[] array) return array;
-        if (value instanceof Collection<?> collection) return collection.stream().filter(Objects::nonNull).map(String::valueOf).toArray(String[]::new);
-        return new String[]{String.valueOf(value)};
-    }
-
-    private String[] normalize(String[] values) {
-        if (values == null) return new String[0];
-        LinkedHashSet<String> out = new LinkedHashSet<>();
-        for (String v : values) {
-            if (v == null) continue;
-            String t = v.trim();
-            if (!t.isEmpty()) out.add(t);
+    private String[] topics(String field, Object value) {
+        Collection<?> entries;
+        if (value instanceof String[] array) {
+            entries = Arrays.asList(array);
+        } else if (value instanceof List<?> list) {
+            entries = list;
+        } else {
+            throw new IllegalArgumentException(field + " deve ser uma lista de textos.");
         }
-        return out.toArray(String[]::new);
+
+        Set<String> normalized = new LinkedHashSet<>();
+        for (Object entry : entries) {
+            if (!(entry instanceof String topic)) {
+                throw new IllegalArgumentException(field + " deve conter apenas textos.");
+            }
+            add(normalized, topic);
+        }
+        if (normalized.size() > 20) {
+            throw new IllegalArgumentException(field + " aceita até 20 tópicos distintos.");
+        }
+        return normalized.toArray(String[]::new);
     }
 
     private void add(Set<String> out, String value) { if (value != null && !value.isBlank()) out.add(value.trim()); }
 
-    private String text(Object value) {
-        if (value == null) return null;
-        String t = String.valueOf(value).trim();
-        return t.isEmpty() ? null : t;
+    private String favoriteTeam(Object value) {
+        if (!(value instanceof String team) || team.isBlank()) {
+            throw new IllegalArgumentException("Informe o time do coração.");
+        }
+        String normalized = team.trim();
+        if (normalized.codePointCount(0, normalized.length()) > 255) {
+            throw new IllegalArgumentException("O time do coração deve ter até 255 caracteres.");
+        }
+        return normalized;
     }
 }

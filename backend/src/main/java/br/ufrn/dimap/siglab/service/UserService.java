@@ -7,7 +7,7 @@ import br.ufrn.dimap.siglab.dto.UpdateUserRequest;
 import br.ufrn.dimap.siglab.exception.AccessDeniedException;
 import br.ufrn.dimap.siglab.exception.ConflictException;
 import br.ufrn.dimap.siglab.exception.ResourceNotFoundException;
-import br.ufrn.dimap.siglab.fan.FanProfileDefinition;
+import br.ufrn.dimap.siglab.framework.profile.AccountProfile;
 import br.ufrn.dimap.siglab.framework.profile.UserProfileRegistry;
 import br.ufrn.dimap.siglab.model.User;
 import br.ufrn.dimap.siglab.repository.UserRepository;
@@ -18,7 +18,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 @Service
@@ -29,14 +28,16 @@ public class UserService {
     private final ApplicationEventPublisher events;
     private final TransactionTemplate transaction;
     private final UserProfileRegistry profiles;
+    private final AccountProfile accountProfile;
 
     public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder, ApplicationEventPublisher events,
-                       TransactionTemplate transaction, UserProfileRegistry profiles) {
+                       TransactionTemplate transaction, UserProfileRegistry profiles, AccountProfile accountProfile) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.events = events;
         this.transaction = transaction;
         this.profiles = profiles;
+        this.accountProfile = accountProfile;
     }
 
     @Transactional(readOnly = true)
@@ -69,7 +70,7 @@ public class UserService {
             throw new IllegalArgumentException("Nome e e-mail são obrigatórios.");
 
         return transaction.execute(status -> {
-            User user = userRepository.findById(id)
+            User user = userRepository.findForUpdate(id)
                     .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado com o ID: " + id));
             user.setName(userDetails.name().trim());
             String email = userDetails.email().trim();
@@ -81,11 +82,7 @@ public class UserService {
             }
             User saved = userRepository.save(user);
 
-            profiles.require(FanProfileDefinition.KEY).write(id, Map.of(
-                    "favorite_team", userDetails.favoriteTeam(),
-                    "followed_teams", userDetails.followedTeams() == null ? new String[0] : userDetails.followedTeams(),
-                    "followed_leagues", userDetails.followedLeagues() == null ? new String[0] : userDetails.followedLeagues()));
-
+            accountProfile.update(id, userDetails.profileAttributes());
             return saved;
         });
     }
