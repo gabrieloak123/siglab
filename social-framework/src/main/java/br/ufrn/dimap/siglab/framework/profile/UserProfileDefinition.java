@@ -14,7 +14,7 @@ import java.util.Set;
  */
 public interface UserProfileDefinition {
 
-    /** Identificador estável do perfil. Ex.: "research". */
+    /** Identificador estável do perfil. Ex.: "fan". */
     String key();
 
     /** Metadados dos atributos do perfil. */

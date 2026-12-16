@@ -38,14 +38,12 @@ frontend/.vscode/
 # ============================================================
 
 # Maven
-/backend/target/
-/books-app/target/
-/research-app/target/
+/soccer-app/target/
 /social-framework/target/
-backend/.mvn/wrapper/maven-wrapper.jar
+soccer-app/.mvn/wrapper/maven-wrapper.jar
 
 # Build
-backend/build/
+soccer-app/build/
 
 # Spring Boot
 backend/.springBeans

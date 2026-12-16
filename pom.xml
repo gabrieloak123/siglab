@@ -18,9 +18,7 @@
     </properties>
     <modules>
         <module>social-framework</module>
-        <module>backend</module>
-        <module>research-app</module>
-        <module>books-app</module>
+        <module>soccer-app</module>
     </modules>
     <dependencyManagement>
         <dependencies>
