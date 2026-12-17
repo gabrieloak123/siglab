@@ -1,5 +1,6 @@
 package br.ufrn.dimap.books;
 
+import jakarta.servlet.DispatcherType;
 import org.springframework.http.HttpMethod;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -20,6 +21,7 @@ class BooksSecurity {
     @Bean
     SecurityFilterChain booksSecurityFilterChain(HttpSecurity http) throws Exception {
         return http.authorizeHttpRequests(requests -> requests
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/account/csrf").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/account").permitAll()
                         .anyRequest().authenticated())

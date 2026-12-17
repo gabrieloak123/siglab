@@ -1,6 +1,7 @@
 package br.ufrn.dimap.siglab.service;
 
 import br.ufrn.dimap.siglab.framework.recommendation.RecommendationChange;
+import br.ufrn.dimap.siglab.framework.recommendation.RecommendationChangeListener;
 import br.ufrn.dimap.siglab.framework.recommendation.SocialRecommendation;
 import br.ufrn.dimap.siglab.integration.EmbeddingProvider;
 import br.ufrn.dimap.siglab.integration.KeywordExtractor;
