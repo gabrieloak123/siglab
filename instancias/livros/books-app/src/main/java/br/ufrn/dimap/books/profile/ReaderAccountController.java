@@ -1,6 +1,6 @@
 package br.ufrn.dimap.books.profile;
 
-import br.ufrn.dimap.books.profile.ReaderAccountService.AccountView;
+import br.ufrn.dimap.books.profile.UserService.AccountView;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -26,9 +26,9 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/account")
 public class ReaderAccountController {
-    private final ReaderAccountService service;
+    private final UserService service;
 
-    public ReaderAccountController(ReaderAccountService service) {
+    public ReaderAccountController(UserService service) {
         this.service = service;
     }
 

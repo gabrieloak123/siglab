@@ -11,13 +11,13 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 @Transactional(readOnly = true)
-public class BookRecommendationService {
+public class SocialService {
     private static final int FEED_PAGE_SIZE = 20;
 
     private final SocialRecommendation recommendation;
     private final JdbcClient jdbc;
 
-    public BookRecommendationService(SocialRecommendation recommendation, JdbcClient jdbc) {
+    public SocialService(SocialRecommendation recommendation, JdbcClient jdbc) {
         this.recommendation = recommendation;
         this.jdbc = jdbc;
     }

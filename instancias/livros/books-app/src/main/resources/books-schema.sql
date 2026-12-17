@@ -81,3 +81,10 @@ CREATE INDEX IF NOT EXISTS posts_by_group_and_date ON posts (group_id, created_a
 
 ALTER TABLE book_group_members
     ADD COLUMN IF NOT EXISTS is_leader BOOLEAN NOT NULL DEFAULT FALSE;
+
+CREATE TABLE IF NOT EXISTS completed_readings (
+    group_id TEXT REFERENCES book_groups(id) ON DELETE CASCADE,
+    reader_id BIGINT REFERENCES readers(id) ON DELETE CASCADE,
+    book_id BIGINT REFERENCES books(id) ON DELETE RESTRICT,
+    PRIMARY KEY (group_id, reader_id, book_id)
+);

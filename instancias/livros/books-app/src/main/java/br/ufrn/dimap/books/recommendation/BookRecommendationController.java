@@ -14,9 +14,9 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/recommendations")
 public class BookRecommendationController {
-    private final BookRecommendationService service;
+    private final SocialService service;
 
-    public BookRecommendationController(BookRecommendationService service) {
+    public BookRecommendationController(SocialService service) {
         this.service = service;
     }
 

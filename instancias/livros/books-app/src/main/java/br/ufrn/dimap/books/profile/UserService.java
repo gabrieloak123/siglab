@@ -13,13 +13,13 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
-public class ReaderAccountService {
+public class UserService {
     private final JdbcClient jdbc;
     private final AccountProfile profile;
     private final UserProfileRegistry profiles;
     private final PasswordEncoder passwords;
 
-    public ReaderAccountService(JdbcClient jdbc, AccountProfile profile,
+    public UserService(JdbcClient jdbc, AccountProfile profile,
                                 UserProfileRegistry profiles, PasswordEncoder passwords) {
         this.jdbc = jdbc;
         this.profile = profile;
