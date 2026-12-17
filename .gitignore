@@ -109,3 +109,9 @@ frontend/*.pem
 # ============================================================
 
 *.log
+
+# Artefatos Maven dos módulos
+target/
+
+# Configuração local das instâncias
+.env.*

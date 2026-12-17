@@ -1,0 +1,112 @@
+# ============================================================
+# OS / Editor
+# ============================================================
+
+.DS_Store
+Thumbs.db
+
+# IntelliJ IDEA
+.idea/
+backend/.idea/
+*.iws
+*.iml
+*.ipr
+
+# Eclipse / STS
+.apt_generated/
+.classpath
+.factorypath
+.project
+.settings/
+.springBeans
+.sts4-cache
+
+# NetBeans
+nbproject/private/
+nbbuild/
+dist/
+nbdist/
+.nb-gradle/
+
+# VS Code
+.vscode/
+frontend/.vscode/
+
+
+# ============================================================
+# Backend - Spring Boot / Maven
+# ============================================================
+
+# Maven
+/soccer-app/target/
+/social-framework/target/
+soccer-app/.mvn/wrapper/maven-wrapper.jar
+
+# Build
+soccer-app/build/
+
+# Spring Boot
+backend/.springBeans
+
+# Environment / local configuration
+.env
+backend/.env
+backend/.env.*
+backend/application-local.properties
+backend/application-local.yml
+backend/application-local.yaml
+
+
+# ============================================================
+# Frontend - Next.js / Node.js
+# ============================================================
+
+# Dependencies
+frontend/node_modules/
+
+# Next.js
+frontend/.next/
+frontend/out/
+
+# Production build
+frontend/build/
+
+# Testing
+frontend/coverage/
+
+# Yarn
+frontend/.pnp
+frontend/.pnp.*
+frontend/.yarn/*
+!frontend/.yarn/patches
+!frontend/.yarn/plugins
+!frontend/.yarn/releases
+!frontend/.yarn/versions
+
+# pnpm
+frontend/.pnpm-debug.log*
+
+# npm / yarn logs
+frontend/npm-debug.log*
+frontend/yarn-debug.log*
+frontend/yarn-error.log*
+
+# TypeScript
+frontend/*.tsbuildinfo
+
+# Environment variables
+frontend/.env*
+!frontend/.env.example
+
+# Vercel
+frontend/.vercel/
+
+# Misc
+frontend/*.pem
+
+
+# ============================================================
+# General
+# ============================================================
+
+*.log

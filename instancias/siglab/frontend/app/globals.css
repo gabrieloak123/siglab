@@ -1,0 +1,80 @@
+@import "tailwindcss";
+@plugin "@tailwindcss/typography";
+
+:root {
+  --bg-main: #F6F4F3;
+  --text-dark: #333333;
+  --brand-green: #3E885B;
+  --brand-rust: #BF3100;
+  --card-white: #FFFFFF;
+}
+
+body {
+  background-color: var(--bg-main);
+  color: var(--text-dark);
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  margin: 0;
+  padding: 0;
+}
+
+/* Animação Estilo 1: Transição suave de efeito Hover */
+.btn-green {
+  background-color: #3E885B;
+  color: #FFFFFF;
+  font-weight: 600;
+  padding: 0.5rem 1.25rem;
+  border-radius: 4px;
+  border: none;
+  cursor: pointer;
+  transition: background-color 0.15s ease-in-out;
+}
+
+.btn-green:hover {
+  background-color: #2f6946;
+}
+
+.btn-rust {
+  background-color: #BF3100;
+  color: #FFFFFF;
+  font-weight: 600;
+  padding: 0.5rem 1.25rem;
+  border-radius: 4px;
+  border: none;
+  cursor: pointer;
+  transition: background-color 0.15s ease-in-out;
+}
+
+.btn-rust:hover {
+  background-color: #992700;
+}
+
+.btn-dark {
+  background-color: #333333;
+  color: #FFFFFF;
+  font-weight: 600;
+  padding: 0.5rem 1.25rem;
+  border-radius: 4px;
+  border: none;
+  cursor: pointer;
+  transition: background-color 0.15s ease-in-out;
+}
+
+.btn-dark:hover {
+  background-color: #1a1a1a;
+}
+
+/* Animação Estilo 2: Keyframe Fade-In de surgimento de tela/modal */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade {
+  animation: fadeIn 0.2s ease-out forwards;
+}

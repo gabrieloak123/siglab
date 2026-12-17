@@ -1,0 +1,36 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: books
+      POSTGRES_USER: books
+      POSTGRES_PASSWORD: ${BOOKS_DATABASE_PASSWORD:?Defina BOOKS_DATABASE_PASSWORD}
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "books", "-d", "books"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - books-data:/var/lib/postgresql/data
+
+  backend:
+    image: maven:3.9-eclipse-temurin-25
+    working_dir: /app
+    volumes:
+      - ../..:/app:z
+      - ~/.m2:/root/.m2:z
+    command: >-
+      sh -c "mvn -pl :books-app -am -DskipTests package &&
+      exec java -jar instancias/livros/books-app/target/books-app-0.0.1-SNAPSHOT.jar"
+    environment:
+      BOOKS_DATABASE_URL: jdbc:postgresql://db:5432/books
+      BOOKS_DATABASE_USER: books
+      BOOKS_DATABASE_PASSWORD: ${BOOKS_DATABASE_PASSWORD:?Defina BOOKS_DATABASE_PASSWORD}
+    ports:
+      - "8081:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  books-data:
